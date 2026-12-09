@@ -1,0 +1,5 @@
+# Factory Companions build/deploy artifacts
+.vercel/
+node_modules/
+package-lock.json
+.DS_Store

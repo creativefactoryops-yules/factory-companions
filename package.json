@@ -1,0 +1,9 @@
+{
+  "name": "factory-companions",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Fictional AI companions, adults only.",
+  "engines": {
+    "node": ">=18"
+  }
+}

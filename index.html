@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Factory Companions — Fictional Adults 26+</title>
+<meta name="description" content="Fictional AI companions, adults only (18+). All characters are fictional adults aged 26+ — no real persons.">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  :root{--black:#050505;--panel:#0d0d0d;--line:#2a2a2a;--scarlet:#e11d2e;--scarlet2:#ff2e3e;--white:#fff;--muted:#9a9a9a;--dim:#8f8f8f}
+  html,body{background:var(--black)}
+  body{margin:0;color:var(--white);font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.5;-webkit-text-size-adjust:100%;overflow-wrap:break-word}
+  button,input,textarea{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--scarlet2);outline-offset:2px}
+  .hidden{display:none!important}
+
+  /* ---------- header (safe-area aware, sticky) ---------- */
+  header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));
+    background:#000;border-bottom:1px solid var(--line);min-height:48px}
+  header b{letter-spacing:.12em;font-size:13px;white-space:nowrap} header b span{color:var(--scarlet)}
+  header button{background:#111;border:1px solid var(--line);color:#fff;border-radius:999px;padding:9px 12px;font-size:12px;cursor:pointer;min-height:44px}
+
+  main{max-width:520px;margin:0 auto;padding:10px 12px calc(100px + env(safe-area-inset-bottom))}
+
+  /* ---------- companion switcher — FIXED: directly under the header, above the stage ---------- */
+  .switcher{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
+    padding:10px 2px 8px;margin:0 -2px;scrollbar-width:none;background:var(--black)}
+  .switcher::-webkit-scrollbar{display:none}
+  .thumb{scroll-snap-align:start;flex:0 0 auto;width:86px;min-height:106px;display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:8px 6px 7px;background:#0b0b0b;border:1px solid var(--line);border-radius:14px;cursor:pointer;position:relative;text-align:center}
+  .thumb.active{border-color:var(--scarlet);background:#150508}
+  .thumb .avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:20px;font-weight:700;color:var(--scarlet2);background:radial-gradient(circle at 50% 38%,#25060b,#0b0b0b 78%)}
+  .thumb .tname{font-size:12px;font-weight:700}
+  .thumb .ttag{font-size:10px;color:var(--dim)}
+  .thumb .chip{position:absolute;top:6px;right:6px;font-size:8px;letter-spacing:.08em;text-transform:uppercase;
+    color:#f2b7bd;background:#2b070d;border:1px solid #55101a;border-radius:999px;padding:2px 5px;white-space:nowrap}
+
+  /* ---------- stage — FIXED: responsive height, designed placeholder, never a black void ---------- */
+  .stage{position:relative;width:100%;aspect-ratio:9/16;max-height:min(50vh,430px);min-height:210px;
+    margin:0 auto;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#000}
+  .stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000}
+  .stage video::-webkit-media-controls{display:none!important}
+  .placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    text-align:center;padding:24px;background:radial-gradient(circle at 50% 36%,#1c0509 0%,#050505 74%)}
+  .placeholder .ph-mark{font-size:44px;color:var(--scarlet);line-height:1}
+  .placeholder .ph-name{font-size:15px;letter-spacing:.32em;padding-left:.32em;text-transform:uppercase;color:#d8c7c9}
+  .placeholder .ph-chip{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#f2b7bd;
+    background:#2b070d;border:1px solid #55101a;border-radius:999px;padding:3px 8px}
+
+  /* ---------- live badge — real playback state, driven only by JS ---------- */
+  .badge{position:absolute;top:10px;left:10px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+    padding:5px 10px;border-radius:999px;background:#111;border:1px solid var(--line);color:var(--muted)}
+  .badge.b-live{background:var(--scarlet);border-color:var(--scarlet);color:#fff}
+  .badge.b-buf{background:#241a03;border-color:#6b5207;color:#ffd98a}
+
+  .dollname{margin:14px 2px 2px;font-size:22px;font-weight:700}
+  .dollname .meta{color:var(--muted);font-size:13px;font-weight:400;margin-left:6px}
+  .sub{color:var(--muted);font-size:12px;line-height:1.5;margin:4px 2px 0}
+
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .pill{background:#111;border:1px solid var(--line);color:#fff;padding:11px 14px;border-radius:999px;font-size:13px;cursor:pointer;min-height:44px}
+  .pill.active{background:var(--scarlet);border-color:var(--scarlet)}
+  .pill.is-dead{opacity:.45;cursor:not-allowed}
+  .btn{background:var(--scarlet);color:#fff;border:0;border-radius:999px;padding:13px 16px;font-weight:700;cursor:pointer;width:100%;min-height:48px}
+  .btn.ghost{background:#111;border:1px solid var(--line)}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}
+  .card h3{margin:0 0 8px;font-size:14px}
+  .card h2{margin:0 0 8px;font-size:16px}
+  label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  input,textarea{width:100%;background:#000;border:1px solid var(--line);color:#fff;border-radius:10px;padding:13px 12px;font-size:16px;outline:none}
+  input:focus,textarea:focus{border-color:var(--scarlet)}
+
+  /* ---------- chat: internal scroll, auto-follow, offline banner ---------- */
+  .chat{height:280px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:4px}
+  .msg{max-width:85%;padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+  .msg.me{align-self:flex-end;background:var(--scarlet)}
+  .msg.her{align-self:flex-start;background:#1a1a1a;border:1px solid var(--line)}
+  .msg.typing{color:var(--muted);animation:fcPulse 1.2s ease-in-out infinite}
+  @keyframes fcPulse{0%,100%{opacity:.45}50%{opacity:1}}
+  .offline{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:9px 12px;border:1px solid #6b5207;
+    background:#241a03;color:#ffd98a;font-size:12px;border-radius:10px}
+  .row input{flex:1 1 160px;min-width:0}
+
+  .outfits{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .outfit{border:1px solid var(--line);border-radius:12px;padding:10px;background:#111;cursor:pointer;font-size:12px;min-height:44px}
+  .outfit.active{border-color:var(--scarlet)}
+  .price{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #1c1c1c;font-size:13px}
+
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:15;background:#000;border-top:1px solid var(--line);display:flex;justify-content:space-around;
+    padding:8px 4px calc(10px + env(safe-area-inset-bottom))}
+  nav button{background:none;border:0;color:var(--dim);font-size:11px;letter-spacing:.04em;padding:10px 6px;cursor:pointer;min-height:44px;min-width:44px}
+  nav button.active{color:var(--scarlet2);font-weight:700}
+
+  .gate{position:fixed;inset:0;background:#000;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
+  .gate .box{max-width:380px;width:100%;background:#0d0d0d;border:1px solid var(--line);border-radius:18px;padding:20px;text-align:center}
+  .small{font-size:11px;color:var(--muted);line-height:1.5}
+
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));
+    background:#1a1a1a;border:1px solid var(--scarlet);color:#fff;padding:11px 16px;border-radius:999px;font-size:13px;
+    z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88vw;text-align:center}
+  .toast.show{opacity:1}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important;scroll-behavior:auto!important}
+  }
+</style>
+</head>
+<body>
+<noscript><p style="padding:16px;color:#fff">Factory Companions needs JavaScript to run. All characters are fictional adults 26+.</p></noscript>
+
+<!-- AGE GATE — acceptance is persisted in localStorage -->
+<div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="box">
+    <div style="font-size:28px" aria-hidden="true">◆ <span style="color:var(--scarlet)">FACTORY</span></div>
+    <h2 id="gateTitle" style="margin:8px 0 4px">18+ Only — Enter</h2>
+    <p class="small">You must be 18 or older. All companions here are fictional adults aged 26+. No real persons.</p>
+    <div class="row" style="justify-content:center">
+      <label for="dob" class="small">Date of birth</label>
+      <input id="dob" type="date" style="max-width:220px" aria-label="Date of birth">
+    </div>
+    <button type="button" class="btn" id="gateEnter">Enter</button>
+    <p class="small" id="gateErr" role="alert"></p>
+  </div>
+</div>
+
+<header>
+  <b>FACTORY <span>◆ COMPANIONS</span></b>
+  <button type="button" id="infoBtn">Info</button>
+</header>
+
+<main>
+  <!-- DASHBOARD / DOLL ROOM -->
+  <section id="page-home">
+    <!-- FIXED (bug 2): switcher directly under the header, ABOVE the stage,
+         horizontally scrollable with snap + ≥44px touch targets. -->
+    <div class="switcher" id="switcher" role="group" aria-label="Choose your companion"></div>
+
+    <!-- FIXED (bug 3): responsive stage + designed placeholder instead of a black void -->
+    <div class="stage" id="stage">
+      <div class="placeholder" id="placeholder">
+        <span class="ph-mark" aria-hidden="true">◆</span>
+        <span class="ph-name" id="phName">MAPLE</span>
+        <span class="ph-chip">No clip</span>
+      </div>
+      <video id="mainVideo" class="hidden" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video>
+      <span class="badge hidden" id="liveBadge">● LIVE</span>
+    </div>
+
+    <div class="dollname" id="dollName"></div>
+    <p class="sub" id="dollIntro"></p>
+
+    <!-- Three action buttons. Play/Sound go inert when she has no clip (bug 4). -->
+    <div class="row">
+      <button type="button" class="pill" id="speakBtn">▶ Hear Intro</button>
+      <button type="button" class="pill" id="playBtn">⏸ Pause</button>
+      <button type="button" class="pill" id="soundBtn">🔊 Sound: Off</button>
+    </div>
+
+    <div class="card">
+      <h3>Doll Room — Wardrobe</h3>
+      <p class="small">Outfit change only. Fully clothed. No nude option.</p>
+      <div class="outfits" id="outfits"></div>
+      <p class="small" id="outfitNote" style="margin-top:8px">Stage blends with outfit.</p>
+    </div>
+
+    <div class="card">
+      <h3>Create Companion</h3>
+      <label for="newName">Name</label><input id="newName" placeholder="Name your companion" maxlength="40" autocomplete="off">
+      <div style="height:8px"></div>
+      <label for="newPers">Personality</label><input id="newPers" placeholder="Warm, playful, cozy..." maxlength="300" autocomplete="off">
+      <div style="height:10px"></div>
+      <button type="button" class="btn" id="createBtn">Save Companion</button>
+      <p class="small" id="createMsg"></p>
+    </div>
+  </section>
+
+  <!-- CHAT -->
+  <section id="page-chat" class="hidden">
+    <h2>Chat</h2>
+    <div class="card">
+      <div class="offline hidden" id="offlineBanner" role="status">AI backend not connected — showing offline lines</div>
+      <div class="chat" id="chatBox" role="log" aria-live="polite" aria-label="Conversation"></div>
+      <div class="row">
+        <input id="chatInput" placeholder="Say something to her..." autocomplete="off" maxlength="2000">
+        <button type="button" class="pill active" id="sendBtn">Send</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- VOICE -->
+  <section id="page-voice" class="hidden">
+    <h2>Voice</h2>
+    <div class="card"><p class="sub">Tap to hear her speak. Uses on-device voice.</p>
+      <button type="button" class="btn" id="voiceSpeakBtn">🔊 Hear Her Intro</button>
+      <div style="height:10px"></div>
+      <button type="button" class="btn ghost" id="voiceStopBtn">Stop Voice</button>
+    </div>
+  </section>
+
+  <!-- VIDEO -->
+  <section id="page-video" class="hidden">
+    <h2>Video Chat</h2>
+    <div class="card"><p class="sub">Video is the stage on the Doll Room page. Use controls below.</p>
+      <div class="row">
+        <button type="button" class="pill active" id="vcStartBtn">Start Video</button>
+        <button type="button" class="pill" id="vcEndBtn">End</button>
+        <button type="button" class="pill" id="vcMuteBtn">Mute / Unmute</button>
+      </div>
+      <p class="small" id="videoStatus">Video ready.</p>
+    </div>
+  </section>
+
+  <!-- PRICING -->
+  <section id="page-pricing" class="hidden">
+    <h2>Pricing</h2>
+    <div class="card">
+      <div class="price"><span>Chat — Basic</span><b>Free</b></div>
+      <div class="price"><span>Voice + Video</span><b>Premium</b></div>
+      <div class="price"><span>All Dolls + Wardrobe</span><b>VIP</b></div>
+      <div style="height:10px"></div>
+      <button type="button" class="btn" id="checkoutBtn">Choose Premium</button>
+    </div>
+  </section>
+
+  <!-- INFO -->
+  <section id="page-info" class="hidden">
+    <h2>Info</h2>
+    <div class="card">
+      <p class="small">Fictional companions only. All dolls are fictional adults 26+. No real persons, no minors, no non-consensual real-person scenarios, no violent or degrading content. This is an adult-only fictional product.<br><br>
+      Rules: Be kind in chat. No requests for real-person likeness. No requests involving minors.<br><br>
+      Safety: If you need support, contact local support services in your country.<br><br>
+      Data: Your age-gate acceptance, chosen companion, companions you create and chats are stored only in this browser (localStorage). Use Delete My Data to clear them.</p>
+      <button type="button" class="btn ghost" id="deleteBtn">Delete My Data</button>
+      <p class="small" id="deleteMsg"></p>
+    </div>
+  </section>
+</main>
+
+<nav aria-label="Pages">
+  <button type="button" id="nav-home" class="active" data-page="home">Doll Room</button>
+  <button type="button" id="nav-chat" data-page="chat">Chat</button>
+  <button type="button" id="nav-voice" data-page="voice">Voice</button>
+  <button type="button" id="nav-video" data-page="video">Video</button>
+  <button type="button" id="nav-pricing" data-page="pricing">Pricing</button>
+  <button type="button" id="nav-info" data-page="info">Info</button>
+</nav>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+
+/* ================= data ================= */
+
+const DOLLS = [
+  {id:'maple', name:'Maple', age:28, tag:'Canadian',  video:'image_20261208_125610_1.mp4',
+   intro:"Hey, I'm Maple, your Canadian girl. Come closer, let's get cozy and chat.",
+   opening:"Hey, you made it. Come sit with me — I want to hear everything about your day.",
+   personality:'warm, playful, cozy, big-hearted, loves the cold', voice:'en-CA'},
+  {id:'yuki',  name:'Yuki',  age:27, tag:'Asian',     video:'image_20261208_104946.mp4',
+   intro:"Hey, I'm Yuki. I'm so happy you're here. Come closer, let's talk and have a little fun together.",
+   opening:"Hi… I was hoping you'd come by. Stay a while?",
+   personality:'sweet, a little shy at first, curious, affectionate', voice:'en-US'},
+  {id:'anaya', name:'Anaya', age:29, tag:'Indian',    video:'image_20261208_125610.mp4',
+   intro:"Hi, I'm Anaya. I'm so glad you found me. Stay a while, let's talk and have some fun.",
+   opening:"There you are. I was starting to think today would be quiet.",
+   personality:'gentle, attentive, quietly funny, makes you feel heard', voice:'en-IN'},
+  {id:'amara', name:'Amara', age:28, tag:'Black',     video:'image_20261208_125609_1.mp4',
+   intro:"Hey love, I'm Amara. Come sit with me, I have been waiting for you.",
+   opening:"Well, look who finally showed up. Come here.",
+   personality:'confident, teasing, warm underneath the confidence', voice:'en-GB'},
+  {id:'sofia', name:'Sofia', age:27, tag:'Latin',     video:'image_20261208_125611.mp4',
+   intro:"Hola, I'm Sofia. Come closer, I want to hear all about your day.",
+   opening:"Hola! Sit down, tell me something good.",
+   personality:'flirty, passionate, expressive, loves to laugh', voice:'es-MX'},
+  {id:'freya', name:'Freya', age:30, tag:'European',  video:'image_20261208_125609.mp4',
+   intro:"Hello darling, I'm Freya. Welcome in, let's make this our little evening together.",
+   opening:"Evening. I saved you a seat right here next to me.",
+   personality:'elegant, composed, dry wit, quietly devoted', voice:'en-GB'}
+];
+const OUTFITS = ['Velvet Evening','Scarlet Lace','Black Leather','Cozy Velvet','Evening Silk','Classic Black','Scarlet Knit','Workwear Chic'];
+
+const OFFLINE_LINES = [
+  "I love that you said that. Tell me more.",
+  "Come closer, I'm listening.",
+  "That made me smile. What else is on your mind?",
+  "Stay a while — let's keep talking.",
+  "Mm. Say that again, slower.",
+  "You always know what to say. What happened next?"
+];
+
+/* API mirror of the server limits, so the client never trips a 400 */
+const API_LIMITS = { turns: 40, perMsg: 2000, total: 12000, timeoutMs: 30000 };
+
+/* ================= storage (never throws) ================= */
+
+const K_GATE = 'factory18';            // age-gate acceptance (localStorage, persists)
+const K_DOLL = 'factorydoll';          // selected companion
+const K_CHAT = 'factorychats';         // {dollId: [{who,text,at}]}
+const K_COMP = 'factorycompanions';    // [{id,name,personality,at}]
+
+function load(key, fallback){
+  try{ const v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null ? fallback : v; }
+  catch(e){ return fallback; }
+}
+function save(key, value){
+  try{ localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch(e){ return false; }
+}
+
+let chats = load(K_CHAT, {});
+let companions = load(K_COMP, []);
+let current = DOLLS[0];
+let soundOn = false;
+let isPlaying = false;
+const mediaOk = {};        // session-level: which companions have actually played a clip
+
+/* ================= dom refs + tiny helpers ================= */
+
+const $ = (id) => document.getElementById(id);
+const video = $('mainVideo');
+const placeholderEl = $('placeholder');
+const phName = $('phName');
+const badge = $('liveBadge');
+const stageEl = $('stage');
+const chatBox = $('chatBox');
+const offlineBanner = $('offlineBanner');
+const chatInput = $('chatInput');
+
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;   // textContent only — the only safe way in
+  return n;
+}
+function msgEl(text, who){
+  const d = el('div', 'msg ' + who, text);
+  return d;
+}
+let toastTimer;
+function toast(text){
+  const t = $('toast');
+  t.textContent = text; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+function reducedMotion(){
+  try{ return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; }
+}
+function scrollChat(){
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+/* ================= voices: browsers load them async ================= */
+let voices = [];
+function refreshVoices(){
+  try{ voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; }catch(e){ voices = []; }
+}
+if ('speechSynthesis' in window){
+  refreshVoices();
+  speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+}
+
+/* ================= age gate ================= */
+
+function enterApp(){
+  const raw = $('dob').value;
+  const err = $('gateErr');
+  if (!raw){ err.textContent = 'Pick your birth date.'; return; }
+  const dob = new Date(raw);
+  if (isNaN(dob.getTime())){ err.textContent = 'That date is not valid.'; return; }
+  const age = (Date.now() - dob.getTime()) / (365.25 * 24 * 3600 * 1000);
+  if (!isFinite(age) || age < 18){ err.textContent = '18+ only.'; return; }
+  if (age > 120){ err.textContent = 'That date is not valid.'; return; }
+  $('gate').classList.add('hidden');
+  try{ localStorage.setItem(K_GATE, '1'); }catch(e){}
+  selectDoll(current && current.id ? current.id : DOLLS[0].id);
+}
+
+/* ================= stage / video state machine ================= */
+
+function hasClip(d){ return !!(d && d.video); }
+
+/* FIXED (bug 1): the badge reflects real playback state — LIVE only while
+   genuinely playing, BUFFERING while waiting, STILL when paused, hidden when
+   there is no clip. Nothing is static; the badge text is set only by JS. */
+function setBadge(state){
+  if (state === 'none'){ badge.classList.add('hidden'); return; }
+  badge.classList.remove('hidden');
+  badge.classList.toggle('b-live', state === 'live');
+  badge.classList.toggle('b-buf', state === 'buffering');
+  badge.textContent = state === 'live' ? '● LIVE' : state === 'buffering' ? '● BUFFERING' : '● STILL';
+}
+
+function showPlaceholder(on){
+  placeholderEl.classList.toggle('hidden', !on);
+  video.classList.toggle('hidden', on);
+}
+
+/* FIXED (bug 4): Play and Sound become inert when she has no clip */
+function setControlsDead(dead){
+  [$('playBtn'), $('soundBtn'), $('vcStartBtn'), $('vcMuteBtn')].forEach((b) => {
+    if (dead){ b.setAttribute('aria-disabled', 'true'); b.classList.add('is-dead'); }
+    else { b.removeAttribute('aria-disabled'); b.classList.remove('is-dead'); }
+  });
+}
+function controlIsDead(btn){
+  return btn.getAttribute('aria-disabled') === 'true';
+}
+
+function updatePlayBtn(){
+  $('playBtn').textContent = isPlaying ? '⏸ Pause' : '▶ Play';
+}
+
+function loadStage(d){
+  setBadge('none');
+  isPlaying = false;
+  updatePlayBtn();
+  phName.textContent = d.name;
+  if (!hasClip(d)){
+    video.pause();
+    video.removeAttribute('src');
+    try{ video.load(); }catch(e){}
+    showPlaceholder(true);          // designed placeholder, never a black void
+    setControlsDead(true);
+    return;
+  }
+  showPlaceholder(true);            // placeholder until the video really plays
+  video.pause();
+  video.removeAttribute('src');
+  try{ video.load(); }catch(e){}
+  video.src = d.video;
+  video.muted = !soundOn;
+  video.loop = true;
+  setControlsDead(false);
+  const p = video.play();
+  if (p && p.catch) p.catch(() => { /* autoplay refused: placeholder stays, badge stays hidden */ });
+}
+
+/* FIXED (bug 5): on error the video element itself is hidden, the placeholder
+   shows, layout stays stable, and the switcher keeps her "Awaiting clip" chip. */
+function onVideoError(){
+  if (current && hasClip(current) && video.getAttribute('src')){
+    mediaOk[current.id] = false;
+  }
+  video.pause();
+  video.removeAttribute('src');
+  try{ video.load(); }catch(e){}
+  showPlaceholder(true);
+  setBadge('none');
+  setControlsDead(true);
+  isPlaying = false;
+  updatePlayBtn();
+}
+
+video.addEventListener('playing', () => {
+  if (!current) return;
+  mediaOk[current.id] = true;
+  showPlaceholder(false);
+  setBadge('live');
+  isPlaying = true;
+  updatePlayBtn();
+  const thumb = document.querySelector('.thumb[data-id="' + current.id + '"] .chip');
+  if (thumb) thumb.classList.add('hidden');
+});
+video.addEventListener('waiting', () => { if (current && mediaOk[current.id]) setBadge('buffering'); });
+video.addEventListener('pause', () => {
+  isPlaying = false;
+  updatePlayBtn();
+  if (current && mediaOk[current.id]) setBadge('still');
+});
+video.addEventListener('ended', () => { setBadge('still'); });
+video.addEventListener('error', onVideoError);
+
+function togglePlay(){
+  const btn = $('playBtn');
+  if (controlIsDead(btn)){ toast('No clip for her yet — awaiting media.'); return; }
+  if (video.paused){ video.play().catch(() => { onVideoError(); toast('Clip unavailable — awaiting media.'); }); }
+  else { video.pause(); }
+}
+function toggleSound(){
+  const btn = $('soundBtn');
+  if (controlIsDead(btn)){ toast('No clip for her yet — awaiting media.'); return; }
+  soundOn = !soundOn;
+  video.muted = !soundOn;
+  $('soundBtn').textContent = soundOn ? '🔊 Sound: On' : '🔊 Sound: Off';
+  if (soundOn) speakIntro();
+}
+function speakIntro(){
+  if (!('speechSynthesis' in window)) return;
+  try{ speechSynthesis.cancel(); }catch(e){}
+  if (!voices.length) refreshVoices();
+  const u = new SpeechSynthesisUtterance(current.intro);
+  u.rate = 0.95; u.pitch = 1.05;
+  const lang2 = String(current.voice || 'en-US').slice(0, 2);
+  const match = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(lang2)) ||
+                voices.find(v => /female|samantha|karen|moira|amelie|tessa/i.test(v.name)) ||
+                voices[0];
+  if (match){ u.voice = match; u.lang = match.lang; } else { u.lang = current.voice || 'en-US'; }
+  try{ speechSynthesis.speak(u); }catch(e){}
+}
+function stopVoice(){
+  try{ speechSynthesis.cancel(); }catch(e){}
+  video.muted = true;
+  soundOn = false;
+  $('soundBtn').textContent = '🔊 Sound: Off';
+}
+
+/* ================= switcher (render + select) ================= */
+
+function allCompanions(){
+  const custom = companions.map((c) => ({
+    id: c.id, name: c.name, age: 28, tag: '', custom: true, video: '',
+    intro: "Hi, I'm " + c.name + '. ' + c.personality,
+    opening: "Hi, I'm " + c.name + '. Nice to meet you — talk to me.',
+    personality: c.personality
+  }));
+  return DOLLS.concat(custom);
+}
+function findCompanion(id){
+  return allCompanions().find(d => d.id === id) || DOLLS[0];
+}
+
+function renderSwitcher(){
+  const box = $('switcher');
+  box.textContent = '';
+  allCompanions().forEach((d) => {
+    const b = el('button', 'thumb' + (d.id === current.id ? ' active' : ''));
+    b.type = 'button';
+    b.dataset.id = d.id;
+    b.setAttribute('aria-label', d.name + (d.custom ? ', custom companion' : ', ' + d.age + ', ' + d.tag));
+    b.appendChild(el('span', 'avatar', (d.name.trim().charAt(0) || '◆').toUpperCase()));
+    b.appendChild(el('span', 'tname', d.name));
+    b.appendChild(el('span', 'ttag', d.custom ? 'Custom' : (d.age + ' · ' + d.tag)));
+    const chip = el('span', 'chip', 'Awaiting clip');       // FIXED (bug 5)
+    if (mediaOk[d.id]) chip.classList.add('hidden');
+    b.appendChild(chip);
+    b.addEventListener('click', () => selectDoll(d.id));
+    box.appendChild(b);
+  });
+}
+
+function selectDoll(id){
+  current = findCompanion(id);
+  try{ localStorage.setItem(K_DOLL, current.id); }catch(e){}
+  const nameEl = $('dollName');
+  nameEl.textContent = '';
+  nameEl.appendChild(el('span', null, current.name));
+  nameEl.appendChild(el('span', 'meta', (current.custom ? 'Custom · ' : '') + current.age + (current.tag ? ' • ' + current.tag : '')));
+  $('dollIntro').textContent = current.intro;
+  renderSwitcher();
+  loadStage(current);
+  renderChat();
+  renderOutfits();
+  hideOffline();
+}
+
+/* ================= wardrobe ================= */
+
+function renderOutfits(){
+  const box = $('outfits');
+  box.textContent = '';
+  OUTFITS.forEach((o, i) => {
+    const d = el('button', 'outfit' + (i === 0 ? ' active' : ''), o);
+    d.type = 'button';
+    d.addEventListener('click', () => {
+      box.querySelectorAll('.outfit').forEach(x => x.classList.remove('active'));
+      d.classList.add('active');
+      $('outfitNote').textContent = 'Now wearing: ' + o + ' — stage blends with outfit.';
+    });
+    box.appendChild(d);
+  });
+}
+
+/* ================= chat: store, render, live API + offline fallback ================= */
+
+function chatStore(id){
+  if (!chats[id]) chats[id] = [];
+  return chats[id];
+}
+function pushLocal(who, text){
+  const h = chatStore(current.id);
+  h.push({ who, text, at: Date.now() });
+  if (h.length > 120) chats[current.id] = h.slice(-120);
+  save(K_CHAT, chats);
+}
+function renderChat(){
+  chatBox.textContent = '';
+  const h = chatStore(current.id).slice(-100);
+  if (!h.length){
+    chatBox.appendChild(msgEl(current.opening, 'her'));   // her opening line, in her voice
+  }
+  h.forEach((m) => chatBox.appendChild(msgEl(m.text, m.who === 'me' ? 'me' : 'her')));
+  scrollChat();
+}
+function showOffline(){ offlineBanner.classList.remove('hidden'); }
+function hideOffline(){ offlineBanner.classList.add('hidden'); }
+
+function buildApiMessages(){
+  let msgs = chatStore(current.id).slice(-API_LIMITS.turns).map(m => ({
+    role: m.who === 'me' ? 'user' : 'assistant',
+    content: String(m.text).slice(0, API_LIMITS.perMsg)
+  }));
+  let total = msgs.reduce((a, m) => a + m.content.length, 0);
+  while ((msgs.length > API_LIMITS.turns || total > API_LIMITS.total) && msgs.length > 1){
+    total -= msgs[0].content.length;
+    msgs.shift();
+  }
+  return msgs;
+}
+
+let chatBusy = false;
+
+async function sendChat(){
+  const txt = chatInput.value.trim();
+  if (!txt || chatBusy) return;
+  chatBusy = true;
+  chatInput.value = '';
+
+  chatBox.appendChild(msgEl(txt, 'me'));
+  pushLocal('me', txt);
+  scrollChat();
+
+  const typing = msgEl('…', 'her typing');
+  chatBox.appendChild(typing);
+  scrollChat();
+
+  let got = '';
+  let bubble = null;
+
+  const finishBubble = (text) => {
+    if (bubble) bubble.textContent = text;
+    else { bubble = msgEl(text, 'her'); chatBox.appendChild(bubble); }
+    pushLocal('her', text);
+    scrollChat();
+  };
+
+  try {
+    const ctrl = new AbortController();
+    const killTimer = setTimeout(() => ctrl.abort(), API_LIMITS.timeoutMs);   // never stuck: 30s
+    try {
+      const res = await fetch('api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: buildApiMessages(),
+          companion: current.name,
+          personality: current.personality
+        }),
+        signal: ctrl.signal
+      });
+      if (!res.ok) throw new Error('http_' + res.status);
+      const ctype = String(res.headers.get('content-type') || '').toLowerCase();
+
+      if (ctype.indexOf('text/event-stream') !== -1) {
+        /* shape 1: SSE stream */
+        typing.remove();
+        bubble = msgEl('', 'her');
+        chatBox.appendChild(bubble);
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        while (true){
+          const step = await reader.read();
+          if (step.done) break;
+          buf += dec.decode(step.value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (const line of lines){
+            const s = line.trim();
+            if (s.indexOf('data:') !== 0) continue;
+            const data = s.slice(5).trim();
+            if (!data || data === '[DONE]') continue;
+            let d = '';
+            try{
+              const j = JSON.parse(data);
+              d = typeof j.delta === 'string' ? j.delta : (typeof j.reply === 'string' ? j.reply : '');
+            }catch(e){ continue; }
+            if (d){ got += d; bubble.textContent = got; scrollChat(); }
+          }
+        }
+        if (!got.trim()) throw new Error('empty_stream');
+      } else {
+        /* shape 2: plain JSON {reply} (shape 3: error JSON also lands here via !res.ok) */
+        const data = await res.json();
+        const text = data && typeof data.reply === 'string' ? data.reply.trim() : '';
+        if (!text) throw new Error('bad_shape');
+        got = text;
+      }
+    } finally {
+      clearTimeout(killTimer);
+    }
+    finishBubble(got);
+    hideOffline();
+  } catch (err) {
+    if (got && got.trim()){
+      finishBubble(got);        // partial stream text: keep what arrived, flag it
+      showOffline();
+    } else {
+      showOffline();            // visible banner — never a silent failure
+      finishBubble(OFFLINE_LINES[Math.floor(Math.random() * OFFLINE_LINES.length)]);
+    }
+  } finally {
+    typing.remove();            // the typing indicator can never get stuck
+    chatBusy = false;
+    scrollChat();
+  }
+}
+
+/* ================= create companion / delete data ================= */
+
+function createCompanion(){
+  const n = $('newName').value.trim().slice(0, 40) || 'New Companion';
+  const p = $('newPers').value.trim().slice(0, 300) || 'Warm, playful, attentive';
+  const c = { id: 'c' + Date.now().toString(36), name: n, personality: p, at: Date.now() };
+  companions.push(c);
+  const ok = save(K_COMP, companions);
+  if (ok){
+    $('createMsg').textContent = 'Saved — ' + n + ' is in your companion strip now.';
+    $('newName').value = '';
+    $('newPers').value = '';
+    renderSwitcher();
+    selectDoll(c.id);
+    toast(n + ' joined the floor.');
+  } else {
+    companions = companions.filter(x => x.id !== c.id);
+    $('createMsg').textContent = 'Could not save (storage full).';
+  }
+}
+
+function deleteMyData(){
+  try{
+    localStorage.removeItem(K_GATE);
+    localStorage.removeItem(K_DOLL);
+    localStorage.removeItem(K_CHAT);
+    localStorage.removeItem(K_COMP);
+  }catch(e){ /* storage may throw — state is still cleared below */ }
+  chats = {};
+  companions = [];
+  current = DOLLS[0];
+  soundOn = false;
+  Object.keys(mediaOk).forEach(k => delete mediaOk[k]);
+  hideOffline();
+  renderSwitcher();
+  selectDoll(DOLLS[0].id);
+  $('deleteMsg').textContent = 'Deleted. Age gate restored.';
+  $('gate').classList.remove('hidden');       // data deleted → verify age again
+  toast('All your data has been deleted.');
+}
+
+/* ================= video page ================= */
+
+function startVideoChat(){
+  const btn = $('vcStartBtn');
+  if (controlIsDead(btn)){ $('videoStatus').textContent = 'No clip yet — she appears here the moment media lands.'; return; }
+  video.play().catch(() => { onVideoError(); });
+  $('videoStatus').textContent = 'Video chat started — she is listening.';
+  showPage('home');
+}
+function endVideoChat(){
+  video.pause();
+  $('videoStatus').textContent = 'Video ended.';
+}
+
+/* ================= routing ================= */
+
+const PAGES = ['home', 'chat', 'voice', 'video', 'pricing', 'info'];
+function showPage(name){
+  PAGES.forEach((p) => {
+    document.getElementById('page-' + p).classList.toggle('hidden', p !== name);
+    const nav = document.getElementById('nav-' + p);
+    if (nav) nav.classList.toggle('active', p === name);
+  });
+  window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
+/* ================= wiring (addEventListener only — no inline handlers) ================= */
+
+$('gateEnter').addEventListener('click', enterApp);
+$('infoBtn').addEventListener('click', () => showPage('info'));
+$('speakBtn').addEventListener('click', speakIntro);
+$('playBtn').addEventListener('click', togglePlay);
+$('soundBtn').addEventListener('click', toggleSound);
+$('createBtn').addEventListener('click', createCompanion);
+$('sendBtn').addEventListener('click', sendChat);
+$('chatInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter'){ e.preventDefault(); sendChat(); }
+});
+$('voiceSpeakBtn').addEventListener('click', speakIntro);
+$('voiceStopBtn').addEventListener('click', stopVoice);
+$('vcStartBtn').addEventListener('click', startVideoChat);
+$('vcEndBtn').addEventListener('click', endVideoChat);
+$('vcMuteBtn').addEventListener('click', () => toggleSound());
+$('checkoutBtn').addEventListener('click', () => toast('Checkout is not wired up yet.'));
+$('deleteBtn').addEventListener('click', deleteMyData);
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showPage(b.dataset.page)));
+stageEl.addEventListener('click', () => {
+  speakIntro();
+  if (current && hasClip(current) && !controlIsDead($('playBtn'))) video.play().catch(() => onVideoError());
+});
+stageEl.addEventListener('touchstart', () => {}, { passive: true });
+
+/* ================= service worker ================= */
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].indexOf(location.hostname) !== -1)){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+/* ================= boot ================= */
+
+(function boot(){
+  let gated = false;
+  try{ gated = localStorage.getItem(K_GATE) !== '1'; }catch(e){ gated = true; }
+  if (!gated) $('gate').classList.add('hidden');
+
+  let saved = null;
+  try{ saved = localStorage.getItem(K_DOLL); }catch(e){}
+  selectDoll(saved || DOLLS[0].id);
+})();
+</script>
+</body>
+</html>
