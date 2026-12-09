@@ -494,7 +494,9 @@ function toggleSound(){
   soundOn = !soundOn;
   video.muted = !soundOn;
   $('soundBtn').textContent = soundOn ? '🔊 Sound: On' : '🔊 Sound: Off';
-  if (soundOn) speakIntro();
+  // Speak only when no clip audio is playing — never layer TTS over the
+  // clip, and never cancel speech already in flight just by toggling sound.
+  if (soundOn && video.paused) speakIntro();
 }
 function speakIntro(){
   if (!('speechSynthesis' in window)) return;

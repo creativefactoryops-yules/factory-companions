@@ -68,6 +68,14 @@ function clean(v, max) {
   return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 }
 
+/* Never let the API key reach a log line, even if an upstream/gateway echoes
+ * it back inside an error body or message. */
+function redact(s, key) {
+  return (key && typeof s === 'string' && s.indexOf(key) !== -1)
+    ? s.split(key).join('[REDACTED]')
+    : s;
+}
+
 function personaFor(body) {
   const name = clean(body.companion, 40);
   const meta = Object.assign({}, CAST[name] || DEFAULT_PERSONA);
@@ -207,7 +215,7 @@ module.exports = async function handler(req, res) {
     let detail = '';
     try { detail = (await upstream.text()).slice(0, 300); } catch (e) {}
     finish();
-    console.error('upstream', upstream.status, detail);
+    console.error('upstream', upstream.status, redact(detail, env.key));
     if (!res.headersSent) res.status(502).json({ error: 'upstream_error', status: upstream.status });
     else if (!res.writableEnded) res.end();
     return;
@@ -270,7 +278,7 @@ module.exports = async function handler(req, res) {
       }
     }
   } catch (err) {
-    if (err && err.name !== 'AbortError') console.error('stream', err.message);
+    if (err && err.name !== 'AbortError') console.error('stream', redact(err.message, env.key));
   } finally {
     finish();
     try { reader.cancel(); } catch (e) {}

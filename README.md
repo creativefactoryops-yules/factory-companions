@@ -54,6 +54,7 @@ curl -s -o /dev/null -w 'sw:%{http_code}\n'        <URL>/sw.js
 curl -s -o /dev/null -w 'icon192:%{http_code}\n'   <URL>/icon-192.png
 curl -s -X POST <URL>/api/chat -H 'content-type: application/json' \
   -d '{"messages":[{"role":"user","content":"hi"}],"companion":"Maple"}' -w '\nstatus:%{http_code}\n'
+curl -s -o /dev/null -w '404route:%{http_code}\n'    <URL>/nope
 ```
 
 `/api/chat` must be `200` (SSE stream) or `503 not_configured` (no key yet) — never a 500.
