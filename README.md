@@ -1,8 +1,16 @@
 # Factory Companions
 
+**LIVE (front end): https://creativefactoryops-yules.github.io/factory-companions/**
+
 18+ PWA: six fictional AI companions (Maple, Yuki, Anaya, Amara, Sofia, Freya — all fictional
 adults aged 26+, no real persons) in a dark, scarlet-accented, mobile-first UI. Zero runtime
-dependencies: static front end + one Vercel serverless function (`api/chat.js`).
+dependencies: static front end + one Vercel-ready serverless function (`api/chat.js`).
+
+**Hosting today:** GitHub Pages from this exact repo (`creativefactoryops-yules/factory-companions`,
+branch `main`, `.nojekyll`) — `git push` to `main` IS the deploy. The chat endpoint is not wired
+on a static host, so chat runs in offline mode with the visible banner and canned lines, exactly
+as designed. **To light up live AI chat**, deploy `api/chat.js` on Vercel (see below) — the front
+end already calls `api/chat` and switches over automatically.
 
 ## Layout
 
