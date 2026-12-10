@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Factory Companions · buildyou</title>
+<meta name="description" content="Factory Companions: fictional AI companion characters. Free, local, private, works offline. By buildyou: you build you.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- 18+ gate -->
+<div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-desc" hidden>
+  <form id="gate-form" class="gate-box" novalidate>
+    <h1 id="gate-title">FACTORY COMPANIONS</h1>
+    <p id="gate-desc">Adults only (18+). These are <strong>fictional AI characters</strong>, not real people. Conversations are non-explicit by default. A mature mode for adults can be turned on later in Settings.</p>
+    <p>This is an honest self-confirmation. Your date of birth is only used to check your age on this device. It is not saved or sent anywhere.</p>
+    <label for="gate-dob">Your date of birth</label>
+    <input id="gate-dob" name="dob" type="date" required autocomplete="bday" aria-describedby="gate-error">
+    <div class="check">
+      <input id="gate-check" name="confirm" type="checkbox" required aria-describedby="gate-error">
+      <label for="gate-check">I confirm I am 18 or older and I understand these companions are fictional AI characters.</label>
+    </div>
+    <p id="gate-error" class="error" role="alert"></p>
+    <button type="submit" class="btn primary">Enter</button>
+  </form>
+</div>
+
+<header class="top">
+  <div class="brandline">
+    <p class="logo" aria-hidden="true">FACTORY COMPANIONS</p>
+    <button id="settings-btn" class="btn small" type="button" aria-haspopup="dialog">Settings</button>
+  </div>
+  <nav aria-label="Main">
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="true">Chat</button>
+      <button role="tab" id="tab-room" aria-controls="panel-room" aria-selected="false" tabindex="-1">Doll Room</button>
+      <button role="tab" id="tab-voice" aria-controls="panel-voice" aria-selected="false" tabindex="-1">Voice</button>
+      <button role="tab" id="tab-video" aria-controls="panel-video" aria-selected="false" tabindex="-1">Video</button>
+      <button role="tab" id="tab-info" aria-controls="panel-info" aria-selected="false" tabindex="-1">Info</button>
+    </div>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+  <h1 class="sr-only">Factory Companions</h1>
+  <p class="notice">Fictional AI characters · 18+ · <span id="mode-line">mature mode off</span> · everything stays on your device</p>
+
+  <!-- CHAT -->
+  <section id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" class="panel">
+    <div class="who">
+      <img class="avatar" data-bind="poster" alt="" width="56" height="56">
+      <div>
+        <h2 id="chat-title" data-bind="title">Chat</h2>
+        <p class="muted" data-bind="tagline"></p>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn small" type="button" data-act="prev" aria-label="Previous companion">◀ Prev</button>
+      <button class="btn small" type="button" data-act="next" aria-label="Next companion">Next ▶</button>
+      <button class="btn small" type="button" id="chat-clear">Clear this chat</button>
+    </div>
+    <p class="muted engine-line">Engine: <span data-bind="engine"></span></p>
+    <div id="chat-log" class="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation" tabindex="0"></div>
+    <p id="typing" class="muted typing" aria-live="polite"></p>
+    <form id="chat-form" class="composer">
+      <label for="chat-input" class="sr-only">Message</label>
+      <textarea id="chat-input" rows="2" placeholder="Type a message…" autocomplete="off"></textarea>
+      <button type="submit" class="btn primary">Send</button>
+    </form>
+  </section>
+
+  <!-- DOLL ROOM -->
+  <section id="panel-room" role="tabpanel" aria-labelledby="tab-room" class="panel" hidden>
+    <h2>Doll Room</h2>
+    <div class="stage" id="room-stage">
+      <video id="room-video" class="stage-video" muted loop playsinline preload="metadata" aria-describedby="room-desc"></video>
+    </div>
+    <div class="row center">
+      <button class="btn" type="button" data-act="prev" aria-label="Previous companion">◀</button>
+      <button class="btn" type="button" id="room-play" aria-pressed="false">Play</button>
+      <button class="btn" type="button" data-act="next" aria-label="Next companion">▶</button>
+    </div>
+    <div class="card" id="room-desc">
+      <h3 data-bind="title"></h3>
+      <p data-bind="personality"></p>
+      <p class="muted"><span data-bind="look"></span></p>
+      <p class="muted">Voice: <span data-bind="voiceStyle"></span></p>
+      <button class="btn primary" type="button" data-goto="chat">Chat with <span data-bind="name"></span></button>
+    </div>
+    <h3 id="pick-title">Choose a companion</h3>
+    <ul class="picker" id="picker" aria-labelledby="pick-title"></ul>
+  </section>
+
+  <!-- VOICE -->
+  <section id="panel-voice" role="tabpanel" aria-labelledby="tab-voice" class="panel" hidden>
+    <h2>Voice with <span data-bind="name"></span></h2>
+    <img class="voice-poster" data-bind="poster" alt="" width="180" height="320">
+    <button id="voice-talk" class="btn talk" type="button" aria-pressed="false">Talk</button>
+    <p id="voice-status" class="muted" aria-live="polite"></p>
+    <h3>Last reply</h3>
+    <p id="voice-reply" class="reply-box"></p>
+    <div class="row">
+      <button class="btn small" type="button" id="voice-repeat">Read reply again</button>
+      <button class="btn small" type="button" id="voice-stop">Stop speaking</button>
+    </div>
+    <p class="muted" id="voice-support"></p>
+  </section>
+
+  <!-- VIDEO CALL -->
+  <section id="panel-video" role="tabpanel" aria-labelledby="tab-video" class="panel" hidden>
+    <h2>Video call with <span data-bind="name"></span></h2>
+    <div class="call stage">
+      <video id="call-video" class="stage-video" muted loop playsinline preload="metadata" aria-label="Companion video"></video>
+      <video id="self-video" class="self" muted playsinline hidden aria-label="Your camera preview"></video>
+      <p id="captions" class="captions" aria-live="polite"></p>
+    </div>
+    <div class="row center">
+      <button id="call-talk" class="btn talk" type="button" aria-pressed="false">Talk</button>
+      <button id="cam-toggle" class="btn" type="button" aria-pressed="false">Camera off</button>
+    </div>
+    <form id="call-form" class="composer">
+      <label for="call-input" class="sr-only">Type instead of talking</label>
+      <input id="call-input" type="text" placeholder="Or type here…" autocomplete="off">
+      <button type="submit" class="btn">Send</button>
+    </form>
+    <p class="muted">Your camera is off by default. If you turn it on, it is only shown to you on this screen. It is never recorded or sent.</p>
+  </section>
+
+  <!-- INFO + PRICING -->
+  <section id="panel-info" role="tabpanel" aria-labelledby="tab-info" class="panel" hidden>
+    <h2>Info</h2>
+    <div class="card">
+      <h3>What this is</h3>
+      <p>Factory Companions is a chat app with six <strong>fictional AI characters</strong>. They are not real people and they are not conscious. Every companion is an adult, 25 or older. Chats are warm and non-explicit unless you turn on mature mode.</p>
+      <h3>Private by design</h3>
+      <ul>
+        <li>Free. No account, no ads, no tracking, no analytics.</li>
+        <li>Your chats, your name and the facts you share are stored only on this device.</li>
+        <li>Works offline with the built-in engine once the app has loaded.</li>
+        <li>If you choose an online AI engine, your messages go only to the address you type in Settings.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>AI engines</h3>
+      <p>Pick one in Settings, under AI engine.</p>
+      <p><strong>Built-in (offline):</strong> simple pre-written replies in each character's style. Always works, always non-explicit.</p>
+      <p><strong>Phone (Ollama) – qwen3:1.7b:</strong> a small, general AI model running on your phone. It follows the app's content rules and is often shy about mature topics. In Termux:</p>
+      <pre class="cmd" tabindex="0" aria-label="Command">pkg install ollama</pre>
+      <pre class="cmd" tabindex="0" aria-label="Command">ollama pull qwen3:1.7b</pre>
+      <pre class="cmd" tabindex="0" aria-label="Command">OLLAMA_ORIGINS='*' ollama serve</pre>
+      <p><strong>Phone (Ollama) – uncensored:</strong> dolphin-phi, a 2.7B model with its built-in refusals removed, so it follows mature mode instead of refusing. It needs about 1.6 GB of free storage. In Termux:</p>
+      <pre class="cmd" tabindex="0" aria-label="Command">ollama pull dolphin-phi</pre>
+      <pre class="cmd" tabindex="0" aria-label="Command">OLLAMA_ORIGINS='*' ollama serve</pre>
+      <p>The OLLAMA_ORIGINS part lets this web app talk to Ollama (it allows cross-origin requests). Leave Termux running, pick the engine in Settings and press Test. If Chrome asks to allow access to devices on your local network, choose Allow.</p>
+      <p><strong>OpenRouter – uncensored (your key):</strong> bigger, smarter uncensored models online. Default is Dolphin Mistral 24B Venice Edition; Cydonia 24B and MythoMax 13B are alternates. Your OpenRouter key is saved only on this device and is sent only to openrouter.ai. OpenRouter is a paid service with some free models, so check its prices.</p>
+      <p><strong>OpenAI-compatible:</strong> any service with a /v1/chat/completions endpoint. Your key is saved only on this device and sent only to the address you type.</p>
+    </div>
+    <div class="card">
+      <h3>Mature mode and the rules</h3>
+      <p>Mature mode is off by default. When you turn it on in Settings, AI engines may write sensual and explicit romance between consenting adults. The built-in offline engine always stays non-explicit.</p>
+      <p>These rules are always on, in every mode: everyone is an adult, 25 or older. Nothing about minors or anything youthful, no non-consent, no incest, no animals, no real or famous people, nothing illegal. Messages that cross these lines are stopped on your device and never sent to the AI.</p>
+    </div>
+    <div class="card" id="pricing">
+      <h3 id="pricing-title">Pricing</h3>
+      <p><strong>Free during beta.</strong> No payment, no card, no sign-up.</p>
+    </div>
+    <div class="card">
+      <h3>Install</h3>
+      <p>In Chrome, open the menu and choose "Add to Home screen" or "Install app".</p>
+      <button id="install-btn" class="btn" type="button" hidden>Install app</button>
+      <p class="muted" id="offline-status" aria-live="polite"></p>
+      <button id="cache-btn" class="btn small" type="button">Save all videos for offline</button>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p><strong>buildyou</strong> · you build you</p>
+  <p class="row center">
+    <button class="link" type="button" data-goto="info" data-anchor="pricing">Pricing</button>
+    <button class="link" type="button" data-goto="info">Info</button>
+  </p>
+  <p class="muted small-text">Fictional AI characters. 18+. v<span id="ver"></span></p>
+</footer>
+
+<!-- SETTINGS -->
+<dialog id="settings" aria-labelledby="settings-title">
+  <form id="settings-form" method="dialog">
+    <h2 id="settings-title">Settings</h2>
+    <label for="engine" class="lbl-strong">AI engine</label>
+    <select id="engine" aria-describedby="engine-help">
+      <option value="offline">Built-in offline (always works)</option>
+      <option value="ollama">Phone (Ollama) – qwen3:1.7b</option>
+      <option value="ollama_unc">Phone (Ollama) – uncensored (dolphin-phi)</option>
+      <option value="openrouter">OpenRouter – uncensored (your key)</option>
+      <option value="openai">OpenAI-compatible endpoint</option>
+    </select>
+    <p id="engine-help" class="muted small-text"></p>
+    <fieldset id="fs-ollama">
+      <legend>Ollama on this phone</legend>
+      <label for="ollama-url">Address</label>
+      <input id="ollama-url" type="url" inputmode="url" autocomplete="off">
+      <label for="ollama-model">Model</label>
+      <input id="ollama-model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="check"><input type="checkbox" id="ollama-nothink"><label for="ollama-nothink">Fast replies (turn off qwen "thinking")</label></div>
+    </fieldset>
+    <fieldset id="fs-openrouter">
+      <legend>OpenRouter</legend>
+      <label for="or-model">Model</label>
+      <input id="or-model" type="text" list="or-models" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="or-model-help">
+      <datalist id="or-models">
+        <option value="cognitivecomputations/dolphin-mistral-24b-venice-edition">
+        <option value="thedrummer/cydonia-24b-v4.1">
+        <option value="gryphe/mythomax-l2-13b">
+      </datalist>
+      <p id="or-model-help" class="muted small-text">Default: cognitivecomputations/dolphin-mistral-24b-venice-edition. Alternates: thedrummer/cydonia-24b-v4.1 or gryphe/mythomax-l2-13b.</p>
+      <label for="or-key">OpenRouter API key (saved only on this device, sent only to openrouter.ai)</label>
+      <input id="or-key" type="password" autocomplete="off" spellcheck="false">
+    </fieldset>
+    <fieldset id="fs-openai">
+      <legend>OpenAI-compatible</legend>
+      <label for="oa-url">Chat completions URL</label>
+      <input id="oa-url" type="url" inputmode="url" autocomplete="off">
+      <label for="oa-model">Model</label>
+      <input id="oa-model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="oa-key">API key (saved only on this device)</label>
+      <input id="oa-key" type="password" autocomplete="off" spellcheck="false">
+    </fieldset>
+    <button id="test-engine" class="btn small" type="button">Test engine</button>
+    <p id="test-result" class="muted" role="status"></p>
+    <fieldset>
+      <legend>About you (companions remember this, on this device only)</legend>
+      <label for="me-name">Your name</label>
+      <input id="me-name" type="text" autocomplete="given-name">
+      <label for="me-facts">Facts to remember, one per line</label>
+      <textarea id="me-facts" rows="3"></textarea>
+    </fieldset>
+    <fieldset id="fs-adult">
+      <legend>Mature mode (18+)</legend>
+      <div class="check"><input type="checkbox" id="opt-adult" aria-describedby="adult-help"><label for="opt-adult">Turn on mature mode</label></div>
+      <p id="adult-help" class="muted small-text">Off by default. Lets AI engines write sensual and explicit romance between consenting adults. The built-in offline engine stays non-explicit. The always-on rules in Info still apply.</p>
+      <div id="adult-confirm-wrap" class="check" hidden><input type="checkbox" id="adult-confirm"><label for="adult-confirm">I am 18+ and want mature content</label></div>
+      <p id="adult-error" class="error" role="alert"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Comfort</legend>
+      <div class="check"><input type="checkbox" id="opt-speak"><label for="opt-speak">Read replies aloud in Voice and Video</label></div>
+      <div class="check"><input type="checkbox" id="opt-motion"><label for="opt-motion">Pause videos (reduce motion)</label></div>
+    </fieldset>
+    <div class="row">
+      <button id="settings-save" class="btn primary" type="button">Save</button>
+      <button id="settings-close" class="btn" type="button">Close</button>
+    </div>
+    <button id="wipe" class="btn danger small" type="button">Delete all my data on this device</button>
+  </form>
+</dialog>
+
+<div id="announce" class="sr-only" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
