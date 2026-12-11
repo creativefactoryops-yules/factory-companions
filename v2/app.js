@@ -67,7 +67,7 @@ const COMPANIONS = [
 ];
 /* ====================================================================== */
 
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const LS = {
@@ -82,7 +82,7 @@ const DEFAULT_SETTINGS = {
   ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen3:1.7b', ollamaUncModel: 'dolphin-phi', ollamaNoThink: true,
   orModel: OPENROUTER_MODELS[0], orKey: '',
   oaUrl: 'https://api.openai.com/v1/chat/completions', oaModel: 'gpt-4o-mini', oaKey: '',
-  speak: true, reduceMotion: null, adult: false,
+  speak: true, speakChat: false, reduceMotion: null, adult: false,
 };
 const ENGINES = ['offline', 'ollama', 'ollama_unc', 'openrouter', 'openai'];
 const ENGINE_HELP = {
@@ -478,34 +478,124 @@ async function send(text, source) {
 }
 function finishReply(c, reply, source, err) {
   $('#voice-reply').textContent = reply;
-  if (source === 'voice' || source === 'call') {
-    $('#captions').textContent = `${c.name}: ${reply}`;
-    if (settings.speak) speak(err ? `${err}. Here is an offline reply. ${reply}` : reply);
-  }
+  if (source === 'voice' || source === 'call') $('#captions').textContent = `${c.name}: ${reply}`;
+  const want = (source === 'voice' || source === 'call') ? settings.speak : (source === 'chat' && settings.speakChat);
+  if (want) speak(err ? `${err}. Here is an offline reply. ${reply}` : reply);
 }
 function setStatus(t) { const v = $('#voice-status'); if (v && !$('#panel-voice').hidden) v.textContent = t; }
 
-/* ---------------- speech ---------------- */
-let voices = [];
-function loadVoices() { if ('speechSynthesis' in window) voices = speechSynthesis.getVoices(); }
+/* ---------------- speech (read aloud) ----------------
+ * Built for Chrome on Android: wait for voices, never speak() right after cancel(),
+ * short sentence chunks (long utterances get cut off), resume() if the engine pauses,
+ * unlock on the first tap, and fall back to the default voice if the chosen one fails. */
+const TTS = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+let voices = [], voicesP = null, speakToken = 0, speechUnlocked = false, keepAlive = null;
+const badVoices = new Set();
+function loadVoices() { if (TTS) { try { voices = speechSynthesis.getVoices() || []; } catch { voices = []; } } return voices; }
+function waitVoices(ms = 1500) {
+  if (!TTS) return Promise.resolve([]);
+  if (loadVoices().length) return Promise.resolve(voices);
+  if (!voicesP) voicesP = new Promise(res => {
+    let done = false;
+    const fin = () => { if (done) return; done = true; loadVoices(); voicesP = null; res(voices); };
+    try { speechSynthesis.addEventListener('voiceschanged', fin, { once: true }); } catch {}
+    setTimeout(fin, ms); // some Android builds never fire voiceschanged: use the default voice
+  });
+  return voicesP;
+}
 function voiceFor(c) {
   if (!voices.length) loadVoices();
   const lang = c.voice.lang.toLowerCase();
-  const byLang = voices.filter(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith(lang.slice(0, 2)));
+  const norm = (v) => (v.lang || '').toLowerCase().replace('_', '-');
+  const byLang = voices.filter(v => !badVoices.has(v.name) && norm(v).startsWith(lang.slice(0, 2)));
   for (const p of c.voice.prefer) {
     const v = byLang.find(v => v.name.toLowerCase().includes(p.toLowerCase()));
     if (v) return v;
   }
-  return byLang.find(v => v.lang.toLowerCase().replace('_', '-') === lang) || byLang[0] || null;
+  return byLang.find(v => norm(v) === lang) || byLang.find(v => v.default) || byLang[0] || null;
 }
-function speak(text) {
-  if (!('speechSynthesis' in window)) return;
+function chunkText(text, max = 180) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return [];
+  const sents = s.match(/[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)\s*/g) || [s];
+  const out = []; let cur = '';
+  for (let x of sents) {
+    x = x.trim(); if (!x) continue;
+    if ((cur ? cur + ' ' + x : x).length <= max) { cur = cur ? cur + ' ' + x : x; continue; }
+    if (cur) out.push(cur);
+    while (x.length > max) {
+      let cut = x.lastIndexOf(', ', max); if (cut < max * 0.4) cut = x.lastIndexOf(' ', max); if (cut < max * 0.4) cut = max - 1;
+      out.push(x.slice(0, cut + 1).trim()); x = x.slice(cut + 1).trim();
+    }
+    cur = x;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function speechMsg(t) {
+  ['#speech-note-voice', '#speech-note-call'].forEach(id => { const e = $(id); if (e) e.textContent = t; });
+  if (t) announce(t);
+}
+function unlockSpeech() {
+  if (!TTS || speechUnlocked) return;
+  speechUnlocked = true;
+  try { if (!speechSynthesis.speaking && !speechSynthesis.pending) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.onerror = () => {}; speechSynthesis.speak(u); } } catch {}
+}
+function stopSpeaking() {
+  speakToken++; clearInterval(keepAlive);
+  if (TTS) { try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch {} }
+  duck(false);
+}
+async function speak(text, opts = {}) {
+  if (!TTS) { speechMsg('Reading aloud is not available in this browser. The reply is shown as text.'); return false; }
+  const token = ++speakToken;
+  const synth = speechSynthesis;
+  if (synth.speaking || synth.pending) { synth.cancel(); await sleep(220); }
+  await waitVoices();
+  if (token !== speakToken) return false;
   const c = comp();
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  const v = voiceFor(c); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = c.voice.lang;
-  u.pitch = c.voice.pitch; u.rate = c.voice.rate;
-  speechSynthesis.speak(u);
+  const parts = chunkText(text);
+  if (!parts.length) return false;
+  speechMsg('');
+  const v = opts.noVoice ? null : voiceFor(c);
+  return new Promise(resolve => {
+    let failed = false, started = false, finished = false;
+    const done = (ok) => { if (finished) return; finished = true; clearInterval(keepAlive); if (token === speakToken) duck(false); resolve(ok); };
+    parts.forEach((p, i) => {
+      const u = new SpeechSynthesisUtterance(p);
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = c.voice.lang;
+      u.pitch = c.voice.pitch; u.rate = c.voice.rate; u.volume = 1;
+      u.onstart = () => { started = true; if (token === speakToken) duck(true); };
+      u.onerror = (e) => {
+        const er = (e && e.error) || 'unknown';
+        if (failed || token !== speakToken || er === 'interrupted' || er === 'canceled') return;
+        failed = true;
+        if (v) { // chosen voice missing or broken: retry once with the phone's default voice
+          badVoices.add(v.name); finished = true; clearInterval(keepAlive);
+          try { synth.cancel(); } catch {}
+          setTimeout(() => { if (token === speakToken) speak(text, { noVoice: true }).then(resolve); else resolve(false); }, 220);
+          return;
+        }
+        speechMsg(`Could not read the reply aloud (${er}). The text is on screen. Check Text-to-speech in your phone settings.`);
+        done(false);
+      };
+      if (i === parts.length - 1) u.onend = () => done(true);
+      try { synth.speak(u); } catch { failed = true; speechMsg('Could not read the reply aloud. The text is on screen.'); done(false); }
+    });
+    try { if (synth.paused) synth.resume(); } catch {}
+    let ticks = 0;
+    clearInterval(keepAlive);
+    keepAlive = setInterval(() => {
+      if (token !== speakToken || finished) { clearInterval(keepAlive); return; }
+      ticks++;
+      try { if (synth.paused) synth.resume(); } catch {}
+      if (!started && ticks >= 6 && !synth.speaking) {
+        speechMsg('Reading aloud did not start. Check that a Text-to-speech engine is set up in your phone settings, then try Test voice in Settings.');
+        done(false);
+      } else if (started && !synth.speaking && !synth.pending && ticks > 2) done(true);
+    }, 1000);
+  });
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, listenSource = 'voice';
@@ -517,7 +607,7 @@ function setListening(on) {
 function startTalk(source) {
   if (!SR) { const m = 'Speech recognition is not available in this browser. You can type instead.'; $('#voice-status').textContent = m; $('#captions').textContent = m; announce(m); return; }
   if (listening) { rec && rec.stop(); return; }
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  stopSpeaking();
   listenSource = source;
   rec = new SR();
   rec.lang = navigator.language || 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
@@ -543,11 +633,47 @@ function setVideo(v, c, autoplay) {
   v.load();
   if (autoplay) playV(v);
 }
-function playV(v) { v.dataset.want = '1'; v.dataset.retries = '0'; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+function playV(v) {
+  v.dataset.want = '1'; v.dataset.retries = '0';
+  const p = v.play();
+  if (p && p.catch) p.catch((e) => {
+    // Chrome blocks sound before the first tap: fall back to muted and say so
+    if (e && e.name === 'NotAllowedError' && !v.muted) { v.muted = true; soundOn = false; syncSoundButtons(); v.play().catch(() => {}); }
+  });
+}
+/* ---------------- video sound ----------------
+ * The turntable videos carry each companion's spoken greeting. Autoplay is always muted (browser rule).
+ * Sound turns on only after a tap; the choice is remembered on this device. */
+let soundOn = false, ducked = false;
+const stageVideos = () => [$('#room-video'), $('#call-video')];
+function applySound() { stageVideos().forEach(v => { v.muted = !soundOn; v.volume = ducked ? 0.15 : 1; }); syncSoundButtons(); }
+function duck(on) { ducked = !!on; stageVideos().forEach(v => { if (v) v.volume = ducked ? 0.15 : 1; }); }
+function syncSoundButtons() {
+  $$('.sound-btn').forEach(b => {
+    b.setAttribute('aria-pressed', String(soundOn));
+    b.querySelector('.state').textContent = soundOn ? 'on' : 'off';
+    b.querySelector('.ico').textContent = soundOn ? '🔊' : '🔇';
+  });
+}
+function setSound(on, fromButton, stage) {
+  soundOn = !!on; LS.set('sound', soundOn); applySound();
+  if (!fromButton) return;
+  const v = stage === 'video' ? $('#call-video') : $('#room-video');
+  if (soundOn) {
+    // play her greeting from the start; with reduced motion it plays once and stops
+    v.loop = !reduceMotion();
+    try { v.currentTime = 0; } catch {}
+    playV(v);
+    announce(`Sound on. ${comp().name} will speak.`);
+  } else announce('Sound off.');
+}
+function toggleSound(stage) { unlockSpeech(); setSound(!soundOn, true, stage); }
 function pauseV(v) { v.dataset.want = '0'; v.pause(); }
 // Chrome can pause a muted video it briefly thinks is offscreen right after a panel is shown; resume it if we still want it playing.
 function keepPlaying(v) {
+  v.addEventListener('ended', () => { v.dataset.want = '0'; v.loop = true; if (v.id === 'room-video') syncRoomPlay(); });
   v.addEventListener('pause', () => {
+    if (v.ended) return;
     const n = +(v.dataset.retries || 0);
     if (v.dataset.want === '1' && !document.hidden && !v.closest('[role=tabpanel]').hidden && n < 3) {
       v.dataset.retries = String(n + 1);
@@ -579,6 +705,7 @@ function bind() {
   const tab = activeTab();
   setVideo($('#room-video'), c, tab === 'room' && !reduceMotion());
   setVideo($('#call-video'), c, tab === 'video' && !reduceMotion());
+  applySound();
   syncRoomPlay();
   $('#captions').textContent = '';
 }
@@ -596,7 +723,7 @@ function buildPicker() {
 }
 async function select(i) {
   if (busy) return;
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  stopSpeaking();
   current = (i + COMPANIONS.length) % COMPANIONS.length;
   LS.set('current', comp().id);
   bind();
@@ -666,7 +793,7 @@ function fillSettings() {
   $('#or-model').value = settings.orModel; $('#or-key').value = settings.orKey;
   $('#oa-url').value = settings.oaUrl; $('#oa-model').value = settings.oaModel; $('#oa-key').value = settings.oaKey;
   $('#me-name').value = profile.name; $('#me-facts').value = profile.facts.join('\n');
-  $('#opt-speak').checked = settings.speak; $('#opt-motion').checked = reduceMotion();
+  $('#opt-speak').checked = settings.speak; $('#opt-speak-chat').checked = !!settings.speakChat; $('#voice-test-result').textContent = ''; $('#opt-motion').checked = reduceMotion();
   $('#fs-adult').disabled = !ageOk();
   $('#opt-adult').checked = adultOn(); $('#adult-confirm').checked = false; $('#adult-confirm-wrap').hidden = true; $('#adult-error').textContent = '';
   $('#test-result').textContent = '';
@@ -691,6 +818,7 @@ function readSettings() {
   settings.oaModel = $('#oa-model').value.trim() || DEFAULT_SETTINGS.oaModel;
   settings.oaKey = $('#oa-key').value.trim();
   settings.speak = $('#opt-speak').checked;
+  settings.speakChat = $('#opt-speak-chat').checked;
   settings.reduceMotion = $('#opt-motion').checked;
   profile.name = $('#me-name').value.trim();
   profile.facts = $('#me-facts').value.split('\n').map(s => s.trim()).filter(Boolean).filter(f => !checkContent(f, true)).slice(0, 30);
@@ -823,15 +951,31 @@ function wire() {
   // voice + call
   $('#voice-talk').addEventListener('click', () => startTalk('voice'));
   $('#call-talk').addEventListener('click', () => startTalk('call'));
-  $('#voice-repeat').addEventListener('click', () => { const t = $('#voice-reply').textContent; if (t) speak(t); });
-  $('#voice-stop').addEventListener('click', () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); });
+  $('#voice-repeat').addEventListener('click', () => { unlockSpeech(); const t = $('#voice-reply').textContent; if (t) speak(t); else announce('No reply yet.'); });
+  $('#voice-stop').addEventListener('click', () => { stopSpeaking(); announce('Stopped.'); });
   $('#cam-toggle').addEventListener('click', toggleCam);
   $('#call-form').addEventListener('submit', (e) => { e.preventDefault(); const i = $('#call-input'); const t = i.value; i.value = ''; send(t, 'call'); });
   const sup = [];
   if (!SR) sup.push('Speech recognition is not supported in this browser; type in Chat instead.');
   if (!('speechSynthesis' in window)) sup.push('Reading aloud is not supported in this browser.');
   $('#voice-support').textContent = sup.join(' ') || 'Tap Talk, speak, and the reply is read aloud. TalkBack users: you may want to pause TalkBack speech while talking.';
-  if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+  if (TTS) { loadVoices(); try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch {} }
+  // first tap anywhere: unlock speech for Android, and bring back video sound if it was left on
+  const firstGesture = (e) => {
+    document.removeEventListener('pointerdown', firstGesture, true); document.removeEventListener('keydown', firstGesture, true); document.removeEventListener('click', firstGesture, true);
+    unlockSpeech();
+    if (LS.get('sound', false) && !soundOn && !(e.target && e.target.closest && e.target.closest('.sound-btn'))) setSound(true, false);
+  };
+  ['pointerdown', 'keydown', 'click'].forEach(ev => document.addEventListener(ev, firstGesture, true));
+  $$('.sound-btn').forEach(b => b.addEventListener('click', () => toggleSound(b.dataset.stage)));
+  $('#voice-test').addEventListener('click', async () => {
+    const out = $('#voice-test-result');
+    unlockSpeech();
+    if (!TTS) { out.textContent = 'Reading aloud is not available in this browser.'; return; }
+    out.textContent = 'Speaking a test line…';
+    const ok = await speak(`Hi, I'm ${comp().name}. This is how I sound when I read replies aloud.`);
+    out.textContent = ok ? 'Voice test finished. If you heard nothing, check your media volume and Text-to-speech settings.' : 'The voice test did not play. Check your media volume and the Text-to-speech engine in phone settings.';
+  });
   // settings
   const dlg = $('#settings');
   $('#settings-btn').addEventListener('click', () => { fillSettings(); dlg.showModal(); });
@@ -860,8 +1004,12 @@ function wire() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopCam(); $('#room-video').pause(); $('#call-video').pause(); } else { ['#room-video', '#call-video'].forEach(id => { const v = $(id); if (v.dataset.want === '1' && !v.closest('[role=tabpanel]').hidden) playV(v); }); } });
 }
 
+// With very large text the header can fill the screen; then let it scroll away instead of staying pinned.
+function fitHeader() { const t = $('.top'); if (!t) return; t.classList.remove('static'); if (t.offsetHeight > window.innerHeight * 0.28) t.classList.add('static'); }
 async function init() {
   $('#ver').textContent = VERSION;
+  fitHeader(); window.addEventListener('resize', fitHeader);
+  if ('ResizeObserver' in window) new ResizeObserver(() => fitHeader()).observe(document.documentElement);
   buildPicker(); wire();
   const start = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'chat';
   showTab(start);

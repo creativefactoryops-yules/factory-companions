@@ -82,6 +82,8 @@
     <div class="stage" id="room-stage">
       <video id="room-video" class="stage-video" muted loop playsinline preload="metadata" aria-describedby="room-desc"></video>
     </div>
+    <button class="btn sound-btn" type="button" data-stage="room" aria-pressed="false" aria-describedby="sound-help-room"><span class="ico" aria-hidden="true">🔇</span> Sound <span class="state">off</span></button>
+    <p id="sound-help-room" class="muted small-text">Turn sound on to hear her greeting with the video.</p>
     <div class="row center">
       <button class="btn" type="button" data-act="prev" aria-label="Previous companion">◀</button>
       <button class="btn" type="button" id="room-play" aria-pressed="false">Play</button>
@@ -110,6 +112,7 @@
       <button class="btn small" type="button" id="voice-repeat">Read reply again</button>
       <button class="btn small" type="button" id="voice-stop">Stop speaking</button>
     </div>
+    <p id="speech-note-voice" class="warn" aria-live="polite"></p>
     <p class="muted" id="voice-support"></p>
   </section>
 
@@ -121,6 +124,9 @@
       <video id="self-video" class="self" muted playsinline hidden aria-label="Your camera preview"></video>
       <p id="captions" class="captions" aria-live="polite"></p>
     </div>
+    <button class="btn sound-btn" type="button" data-stage="video" aria-pressed="false" aria-describedby="sound-help-call"><span class="ico" aria-hidden="true">🔇</span> Sound <span class="state">off</span></button>
+    <p id="sound-help-call" class="muted small-text">Video sound plays her greeting. Spoken replies turn it down while she talks.</p>
+    <p id="speech-note-call" class="warn" aria-live="polite"></p>
     <div class="row center">
       <button id="call-talk" class="btn talk" type="button" aria-pressed="false">Talk</button>
       <button id="cam-toggle" class="btn" type="button" aria-pressed="false">Camera off</button>
@@ -196,11 +202,11 @@
     <h2 id="settings-title">Settings</h2>
     <label for="engine" class="lbl-strong">AI engine</label>
     <select id="engine" aria-describedby="engine-help">
-      <option value="offline">Built-in offline (always works)</option>
-      <option value="ollama">Phone (Ollama) – qwen3:1.7b</option>
-      <option value="ollama_unc">Phone (Ollama) – uncensored (dolphin-phi)</option>
-      <option value="openrouter">OpenRouter – uncensored (your key)</option>
-      <option value="openai">OpenAI-compatible endpoint</option>
+      <option value="offline">Offline, built in</option>
+      <option value="ollama">Phone: qwen3</option>
+      <option value="ollama_unc">Phone: uncensored</option>
+      <option value="openrouter">OpenRouter (your key)</option>
+      <option value="openai">OpenAI-compatible</option>
     </select>
     <p id="engine-help" class="muted small-text"></p>
     <fieldset id="fs-ollama">
@@ -252,6 +258,9 @@
     <fieldset>
       <legend>Comfort</legend>
       <div class="check"><input type="checkbox" id="opt-speak"><label for="opt-speak">Read replies aloud in Voice and Video</label></div>
+      <div class="check"><input type="checkbox" id="opt-speak-chat"><label for="opt-speak-chat">Also read replies aloud in Chat</label></div>
+      <button id="voice-test" class="btn small" type="button">Test voice</button>
+      <p id="voice-test-result" class="muted" role="status"></p>
       <div class="check"><input type="checkbox" id="opt-motion"><label for="opt-motion">Pause videos (reduce motion)</label></div>
     </fieldset>
     <div class="row">

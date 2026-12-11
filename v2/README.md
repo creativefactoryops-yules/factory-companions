@@ -26,3 +26,8 @@ Replies stream in (server-sent events) when the engine supports it.
     OLLAMA_ORIGINS='*' ollama serve
 
 Never commit API keys. Characters are fictional. 18+.
+
+## Sound and read-aloud (2.0.1)
+
+- Each turntable video carries the companion's spoken greeting (AAC in mp4, Opus in webm). Videos start muted (browser rule); the big **Sound** button on the Doll Room and Video call turns sound on after a tap. The choice is remembered on this device.
+- Read-aloud uses the phone's text-to-speech. Settings → Comfort has "Read replies aloud in Voice and Video" (on by default), "Also read replies aloud in Chat" (off by default) and **Test voice**. While a companion speaks, video sound is turned down.

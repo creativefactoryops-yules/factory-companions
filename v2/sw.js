@@ -2,16 +2,17 @@
  * Scope is the folder this file lives in (e.g. /factory-companions/v2/). All paths are relative.
  * Cache names start with "fcv2-" and this worker only ever deletes its own "fcv2-" caches,
  * so it never touches caches of other apps on the same origin (like the main site). */
-const VERSION = 'fcv2-2.0.0';
+const VERSION = 'fcv2-2.0.1';
 const SHELL = VERSION + '-shell';
-const MEDIA = 'fcv2-media-1';
+const MEDIA = 'fcv2-media-2'; // v2: videos now carry each companion's voice
 const MINE = (k) => k.startsWith('fcv2-');
 const SHELL_FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'media/c1.jpg', 'media/c2.jpg', 'media/c3.jpg', 'media/c4.jpg', 'media/c5.jpg', 'media/c6.jpg'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache so a new version never stores old files
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => MINE(k) && k !== SHELL && k !== MEDIA).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -29,7 +30,7 @@ async function getFullMedia(url) {
   const cache = await caches.open(MEDIA);
   let res = await cache.match(url);
   if (res) return res;
-  const net = await fetch(url, { credentials: 'omit' });
+  const net = await fetch(url, { credentials: 'omit', cache: 'no-cache' }); // revalidate so old silent copies are not reused
   if (net.ok && net.status === 200) { await cache.put(url, net.clone()); }
   return net;
 }
