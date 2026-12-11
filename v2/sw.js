@@ -1,14 +1,19 @@
-/* Factory Companions v2 service worker: app shell cache-first + range-aware media cache.
- * Scope is the folder this file lives in (e.g. /factory-companions/v2/). All paths are relative.
- * Cache names start with "fcv2-" and this worker only ever deletes its own "fcv2-" caches,
- * so it never touches caches of other apps on the same origin (like the main site). */
-const VERSION = 'fcv2-2.0.1';
+/* Factory Companions v2 service worker.
+ * - Pages: network first (3 s), so a new deploy shows on the next open; the cached copy is the offline fallback.
+ * - App files: cached by versioned URL (app.js?v=…), so a new version always brings its own files.
+ * - Videos: cached only when watched, prefetched for the next companion on Wi-Fi, or all at once on request.
+ *   Media URLs carry ?v=<rev>, so a re-encoded video is fetched again. Range requests are answered from the cache,
+ *   or passed straight to the network when the file is not cached yet (no waiting for the whole file).
+ * - A new worker takes over at once (skipWaiting + clients.claim); the page then offers "New version ready, tap to refresh".
+ * Scope is the folder this file lives in (e.g. /factory-companions/v2/). Cache names start with "fcv2-" and this worker
+ * only ever deletes its own "fcv2-" caches, so it never touches caches of other apps on the same origin. */
+const VERSION = 'fcv2-2.1.0';
 const SHELL = VERSION + '-shell';
-const MEDIA = 'fcv2-media-2'; // v2: videos now carry each companion's voice
+const MEDIA = 'fcv2-media-r3'; // must match MEDIA_REV in app.js
 const MINE = (k) => k.startsWith('fcv2-');
-const SHELL_FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
-  'media/c1.jpg', 'media/c2.jpg', 'media/c3.jpg', 'media/c4.jpg', 'media/c5.jpg', 'media/c6.jpg'];
+const SHELL_FILES = ['./', 'index.html', 'styles.css?v=2.1.0', 'app.js?v=2.1.0', 'manifest.webmanifest',
+  'icons/icon-192.png', 'icons/apple-touch-icon.png',
+  'media/c1-face.jpg?v=3', 'media/c2-face.jpg?v=3', 'media/c3-face.jpg?v=3', 'media/c4-face.jpg?v=3', 'media/c5-face.jpg?v=3', 'media/c6-face.jpg?v=3'];
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' skips the browser's HTTP cache so a new version never stores old files
@@ -18,29 +23,53 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => MINE(k) && k !== SHELL && k !== MEDIA).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-function isVideo(url) { return /\/media\/[^/]+\.(mp4|webm)$/.test(url.pathname); }
+const isVideo = (url) => /\/media\/[^/]+\.(mp4|webm)$/.test(url.pathname);
+const isMedia = (url) => /\/media\//.test(url.pathname);
 const inScope = (url) => url.href.startsWith(self.registration.scope);
 // Another app on this origin may clear caches it does not own; re-fill the shell if it went missing.
 async function ensureShell() {
   const c = await caches.open(SHELL);
   if (!(await c.match('index.html'))) await c.addAll(SHELL_FILES).catch(() => {});
 }
+const typeFor = (p) => p.endsWith('.webm') ? 'video/webm' : 'video/mp4';
 
-async function getFullMedia(url) {
+async function fetchAndCacheMedia(href) {
   const cache = await caches.open(MEDIA);
-  let res = await cache.match(url);
-  if (res) return res;
-  const net = await fetch(url, { credentials: 'omit', cache: 'no-cache' }); // revalidate so old silent copies are not reused
-  if (net.ok && net.status === 200) { await cache.put(url, net.clone()); }
-  return net;
+  const hit = await cache.match(href);
+  if (hit) return true;
+  const net = await fetch(href, { credentials: 'omit', cache: 'no-cache' });
+  if (net.ok && net.status === 200) { await cache.put(href, net); return true; }
+  return false;
 }
-
-async function rangeResponse(req) {
-  const url = new URL(req.url); url.search = '';
-  const full = await getFullMedia(url.href);
+// Store a complete copy that came through a normal (passthrough) video request, so it is never downloaded twice.
+async function keepFullCopy(href, res) {
+  try {
+    let full = null;
+    if (res.status === 200) full = res;
+    else if (res.status === 206) {
+      const cr = res.headers.get('Content-Range') || '';
+      const m = /bytes 0-(\d+)\/(\d+)/.exec(cr);
+      if (m && +m[1] + 1 === +m[2]) full = res;
+    }
+    if (!full) return;
+    const buf = await full.arrayBuffer();
+    const cache = await caches.open(MEDIA);
+    await cache.put(href, new Response(buf, { status: 200, headers: { 'Content-Type': full.headers.get('Content-Type') || typeFor(new URL(href).pathname), 'Content-Length': String(buf.byteLength) } }));
+  } catch {}
+}
+async function videoResponse(e) {
+  const req = e.request;
+  const href = req.url;
+  const cache = await caches.open(MEDIA);
+  const cached = await cache.match(href);
+  if (!cached) {
+    const net = await fetch(req);
+    if (net.ok) e.waitUntil(keepFullCopy(href, net.clone()));
+    return net;
+  }
   const range = req.headers.get('range');
-  if (!range || full.status !== 200) return full;
-  const buf = await full.arrayBuffer();
+  if (!range) return cached;
+  const buf = await cached.arrayBuffer();
   const size = buf.byteLength;
   const m = /bytes=(\d*)-(\d*)/.exec(range);
   let start = m && m[1] ? parseInt(m[1], 10) : 0;
@@ -50,9 +79,34 @@ async function rangeResponse(req) {
   end = Math.min(end, size - 1);
   return new Response(buf.slice(start, end + 1), {
     status: 206, statusText: 'Partial Content',
-    headers: { 'Content-Type': full.headers.get('Content-Type') || (url.pathname.endsWith('.webm') ? 'video/webm' : 'video/mp4'),
+    headers: { 'Content-Type': cached.headers.get('Content-Type') || typeFor(new URL(href).pathname),
       'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes' },
   });
+}
+async function pageResponse(e) {
+  const cache = await caches.open(SHELL);
+  const net = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok && r.type === 'basic') { const c = r.clone(); e.waitUntil(cache.put('index.html', c)); } return r; }).catch(() => null);
+  const timeout = new Promise(res => setTimeout(() => res(null), 3000));
+  const first = await Promise.race([net, timeout]);
+  if (first) return first;
+  const cached = await cache.match('index.html');
+  if (cached) return cached;
+  return (await net) || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+}
+async function assetResponse(e, url) {
+  const store = isMedia(url) ? MEDIA : SHELL;
+  const cache = await caches.open(store);
+  const cached = (await cache.match(e.request)) || (await caches.match(e.request));
+  if (cached) return cached;
+  try {
+    const r = await fetch(e.request);
+    if (r.ok && r.type === 'basic') e.waitUntil(cache.put(e.request, r.clone()));
+    return r;
+  } catch {
+    // an older cached copy of the same file (other version) is better than nothing offline
+    const any = await cache.match(e.request, { ignoreSearch: true });
+    return any || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+  }
 }
 
 self.addEventListener('fetch', (e) => {
@@ -61,21 +115,14 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // never touch AI engine traffic
   if (!inScope(url)) return; // leave the main site and anything outside this folder alone
-  if (isVideo(url)) { e.respondWith(rangeResponse(req).catch(() => fetch(req))); return; }
-  // app shell: cache first, refresh in background (stale-while-revalidate)
-  e.respondWith((async () => {
-    const cache = await caches.open(SHELL);
-    const key = req.mode === 'navigate' ? 'index.html' : req;
-    const cached = await cache.match(key, { ignoreSearch: req.mode === 'navigate' });
-    const net = fetch(req).then(r => { if (r.ok && r.type === 'basic') cache.put(key, r.clone()); return r; }).catch(() => null);
-    if (cached) { e.waitUntil(net); return cached; }
-    const r = await net;
-    return r || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
-  })());
+  if (isVideo(url)) { e.respondWith(videoResponse(e).catch(() => fetch(req))); return; }
+  if (req.mode === 'navigate') { e.respondWith(pageResponse(e)); return; }
+  e.respondWith(assetResponse(e, url));
 });
 
 self.addEventListener('message', (e) => {
   if (e.data && e.data.type === 'ensure-shell') { e.waitUntil(ensureShell()); return; }
+  if (e.data && e.data.type === 'skip-waiting') { self.skipWaiting(); return; }
   if (e.data && e.data.type === 'cache-media') {
     const port = e.ports && e.ports[0];
     e.waitUntil((async () => {
@@ -83,8 +130,7 @@ self.addEventListener('message', (e) => {
       for (const u of e.data.urls) {
         try {
           const abs = new URL(u, self.registration.scope).href;
-          if (/\.(mp4|webm)$/.test(abs)) { const r = await getFullMedia(abs); if (!r.ok) ok = false; }
-          else { const c = await caches.open(SHELL); if (!(await c.match(abs))) await c.add(abs); }
+          if (!(await fetchAndCacheMedia(abs))) ok = false;
         } catch { ok = false; }
       }
       port && port.postMessage({ ok });
