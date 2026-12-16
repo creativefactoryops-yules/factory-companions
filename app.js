@@ -67,7 +67,7 @@ const COMPANIONS = [
 ];
 /* ====================================================================== */
 
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const MEDIA_REV = '3'; // bump when any file in /media is re-encoded, so phones fetch the new copy
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -79,11 +79,11 @@ const LS = {
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const OPENROUTER_MODELS = ['cognitivecomputations/dolphin-mistral-24b-venice-edition', 'thedrummer/cydonia-24b-v4.1', 'gryphe/mythomax-l2-13b'];
 const DEFAULT_SETTINGS = {
-  engine: 'offline',
+  engine: 'ollama_unc', // 2.2.0: Dolphin Phi (uncensored) on this phone is the default; falls back to offline replies while Ollama is unreachable
   ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen3:1.7b', ollamaUncModel: 'dolphin-phi', ollamaNoThink: true,
   orModel: OPENROUTER_MODELS[0], orKey: '',
   oaUrl: 'https://api.openai.com/v1/chat/completions', oaModel: 'gpt-4o-mini', oaKey: '',
-  speak: true, speakChat: false, reduceMotion: null, adult: false,
+  speak: true, speakChat: false, reduceMotion: null, adult: true, // 2.2.0: mature mode is the default once the 18+ gate is passed
 };
 const ENGINES = ['offline', 'ollama', 'ollama_unc', 'openrouter', 'openai'];
 const ENGINE_HELP = {
@@ -94,7 +94,9 @@ const ENGINE_HELP = {
   openai: 'Any OpenAI-compatible chat completions service. Your key stays on this device.',
 };
 let settings = Object.assign({}, DEFAULT_SETTINGS, LS.get('settings', {}));
-if (!ENGINES.includes(settings.engine)) settings.engine = 'offline';
+if (!ENGINES.includes(settings.engine)) settings.engine = DEFAULT_SETTINGS.engine;
+// 2.2.0 migration: builds before 2.2.0 stored adult:false by default. Flip it on once for adults who passed the gate; the user can still turn it off in Settings afterwards.
+// (mature-mode default migration happens in init(), right after the gate)
 let profile = Object.assign({ name: '', facts: [] }, LS.get('profile', {}));
 let current = Math.max(0, COMPANIONS.findIndex(c => c.id === LS.get('current', 'c2')));
 const comp = () => COMPANIONS[current];
@@ -102,6 +104,13 @@ const reduceMotion = () => settings.reduceMotion ?? matchMedia('(prefers-reduced
 
 const ageOk = () => { const a = LS.get('age_ok', null); return !!(a && a.v === 1); };
 const adultOn = () => settings.adult === true && ageOk();
+// 2.2.0: builds before 2.2.0 stored adult:false by default. Once the 18+ gate has been passed, mature mode is switched on a single time;
+// afterwards the saved choice is the user's own and is respected.
+function applyAdultDefault() {
+  if (!ageOk() || settings.adultV === 1) return;
+  settings.adult = true; settings.adultV = 1; LS.set('settings', settings);
+  const ml = $('#mode-line'); if (ml) ml.textContent = 'mature mode on';
+}
 function announce(t) { const a = $('#announce'); a.textContent = ''; setTimeout(() => { a.textContent = t; }, 50); }
 const media = (c, ext) => `media/${c.id}.${ext}?v=${MEDIA_REV}`;
 const faceUrl = (c) => `media/${c.id}-face.jpg?v=${MEDIA_REV}`;
@@ -586,7 +595,58 @@ async function chatCompletion(c, history, onDelta, signal) {
 }
 function engineLabel() {
   return { offline: 'Built-in offline', ollama: `Phone Ollama (${settings.ollamaModel})`, ollama_unc: `Phone Ollama uncensored (${settings.ollamaUncModel})`,
-    openrouter: `OpenRouter (${settings.orModel})`, openai: `OpenAI-compatible (${settings.oaModel})` }[settings.engine];
+    openrouter: `OpenRouter (${settings.orModel})`, openai: `OpenAI-compatible (${settings.oaModel})` }[activeEngine()];
+}
+
+/* ---------------- auto-connect to Ollama (2.2.0) ----------------
+// On load (and whenever the tab becomes visible or Settings opens) the app probes the Ollama address.
+// Reachable + model present -> that engine is used. Otherwise replies come from the built-in offline engine
+// and the status line says so. Only the two Ollama engines are probed; an explicit offline/openrouter/openai choice is never touched.
+const conn = { state: 'idle', note: '' }; // idle | checking | ok | nomodel | down | off
+const usesOllama = () => settings.engine === 'ollama' || settings.engine === 'ollama_unc';
+const ollamaWanted = () => settings.engine === 'ollama_unc' ? settings.ollamaUncModel : settings.ollamaModel;
+const activeEngine = () => (usesOllama() && conn.state !== 'ok') ? 'offline' : settings.engine;
+function setConn(state, note = '') {
+  conn.state = state; conn.note = note;
+  renderConn();
+}
+function connText() {
+  if (!usesOllama()) return '';
+  const m = ollamaWanted();
+  if (conn.state === 'checking') return `Checking ${m}…`;
+  if (conn.state === 'ok') return `${m} · connected`;
+  if (conn.state === 'nomodel') return `${m} not found in Ollama · offline replies until you pull it (tap to retry)`;
+  if (conn.state === 'down') return `${m} not reachable · offline replies until Ollama is running (tap to retry)`;
+  return '';
+}
+function renderConn() {
+  const t = connText();
+  const line = $('#conn-line'), info = $('#conn-info');
+  if (line) {
+    line.hidden = !t; line.textContent = t;
+    line.dataset.state = conn.state;
+    line.title = t ? 'Tap to check the connection again' : '';
+  }
+  if (info) { info.textContent = t; info.hidden = !t; info.dataset.state = conn.state; }
+}
+async function probeOllama() {
+  if (!usesOllama()) { conn.state = 'off'; conn.note = ''; renderConn(); return; }
+  setConn('checking');
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 2500);
+  try {
+    // The page is https and Ollama is http://localhost; browsers allow localhost, but a block lands in the catch below.
+    const r = await fetch(settings.ollamaUrl.replace(/\/+$/, '') + '/api/tags', { signal: ctl.signal, credentials: 'omit', cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const names = ((j && (j.models || j.data)) || []).map(m => String(m.name || m.id || '').toLowerCase()).filter(Boolean);
+    const want = ollamaWanted().toLowerCase();
+    const hit = names.some(n => n === want || n.startsWith(want + ':') || (settings.engine === 'ollama_unc' && /^dolphin-phi(:|$)/.test(n)));
+    if (!hit) { conn.note = 'model missing'; setConn('nomodel'); }
+    else setConn('ok');
+  } catch (e) {
+    conn.note = e && e.name === 'AbortError' ? 'timeout' : 'network';
+    setConn('down'); // unreachable, CORS/mixed-content blocked, or timed out: offline replies, never a broken chat
+  } finally { clearTimeout(to); }
 }
 
 /* ---------------- conversation ---------------- */
@@ -692,7 +752,7 @@ async function send(text, source) {
   setStatus(`${c.name} is thinking…`);
   let reply, note = '', err = '';
   try {
-    if (settings.engine === 'offline') {
+    if (activeEngine() === 'offline') {
       await wait(500 + Math.min(900, text.length * 12), signal);
       reply = offlineReply(c, text, hist);
     } else {
@@ -1159,6 +1219,7 @@ function fillSettings() {
   $('#test-result').textContent = '';
   $('#advanced').open = settings.engine !== 'offline';
   showEngineFields();
+  probeOllama();
 }
 function onEngineChange() {
   const sel = $('#engine'), prev = sel.dataset.prev, next = sel.value;
@@ -1181,6 +1242,7 @@ function readSettings() {
   settings.speak = $('#opt-speak').checked;
   settings.speakChat = $('#opt-speak-chat').checked;
   settings.reduceMotion = $('#opt-motion').checked;
+  settings.adultV = 1; // from now on the saved mature-mode choice is the user's own
   profile.name = $('#me-name').value.trim();
   profile.facts = $('#me-facts').value.split('\n').map(s => s.trim()).filter(Boolean).filter(f => !checkContent(f, true)).slice(0, 30);
 }
@@ -1201,7 +1263,8 @@ function saveSettings() {
   LS.set('settings', settings); LS.set('profile', profile);
   bind(); renderLog();
   const modeMsg = adultOn() !== was ? (adultOn() ? ' Mature mode is on.' : ' Mature mode is off.') : '';
-  announce('Settings saved. Engine: ' + engineLabel() + '.' + modeMsg + (adultOn() && settings.engine === 'offline' ? ' The built-in offline engine stays non-explicit; pick an AI engine for mature mode.' : ''));
+  probeOllama();
+  announce('Settings saved. Engine: ' + engineLabel() + '.' + modeMsg + (adultOn() && activeEngine() === 'offline' ? ' The built-in offline engine stays non-explicit; pick an AI engine for mature mode.' : ''));
   return true;
 }
 
@@ -1282,7 +1345,7 @@ function setupPWA() {
       showUpdateToast();
     });
     navigator.serviceWorker.register('sw.js').then((reg) => {
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { reg.update().catch(() => {}); probeOllama(); } });
       return navigator.serviceWorker.ready;
     }).then(() => {
       $('#offline-status').textContent = 'Offline mode is ready.';
@@ -1441,6 +1504,7 @@ function wire() {
   $('#settings-save').addEventListener('click', () => { if (saveSettings()) dlg.close(); });
   $('#settings-form').addEventListener('submit', (e) => e.preventDefault()); // Enter in a field never closes or saves by surprise
   $('#engine').addEventListener('change', onEngineChange);
+  $('#conn-line').addEventListener('click', () => probeOllama());
   $('#opt-adult').addEventListener('change', () => {
     const need = $('#opt-adult').checked && !settings.adult;
     $('#adult-confirm-wrap').hidden = !need; $('#adult-confirm').checked = false; $('#adult-error').textContent = '';
@@ -1475,9 +1539,12 @@ async function init() {
   const h = location.hash.slice(1);
   showTab(TABS.includes(h) || ALIAS[h] ? h : 'chat');
   bind();
+  renderConn();
+  probeOllama(); // auto-connect: no user action needed; runs alongside the 18+ gate
   await loadChat();
   setupPWA();
   const fresh = await gate();
+  applyAdultDefault();
   showNoticeOnce(); showTab.ready = true;
   if (fresh) focusPanel(activeTab());
 }

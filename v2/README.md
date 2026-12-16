@@ -1,19 +1,25 @@
-# FACTORY COMPANIONS v2
+# /v2/ — moved to the app root
 
-An installable, offline-first PWA with six fictional adult AI companion characters (all 25+). By **buildyou** — you build you.
-Lives in the `v2/` folder; all paths are relative, so it works in any subfolder.
+Since build **2.2.0** (2026-12-16) the Factory Companions app lives at the repo root and is served at
+<https://creativefactoryops-yules.github.io/factory-companions/>. This folder only keeps a redirect
+page so links to `/v2/` keep working; it also unregisters the old `/v2/` service worker.
+
+Source: `index.html`, `app.js`, `styles.css`, `sw.js`, `manifest.webmanifest`, `icons/`, `media/` at the repo root.
+The notes below describe the app and still apply.
+
+Lives at the repo root; all paths are relative, so it also works in any subfolder.
 
 - Free, local, private. No accounts, no tracking. Chats, settings and keys live in IndexedDB/localStorage on your device.
-- 18+ gate on first visit. **Mature mode** is off by default; turn it on in Settings with an extra confirmation.
+- 18+ gate on first visit. **Mature mode** is on by default once the gate is passed (since 2.2.0); turn it off in Settings. Turning it back on asks for an extra confirmation.
 - Hard lines are always on (system prompt + on-device input filter): adults only, nothing youthful, no non-consent, no incest, no animals, no real or famous people, nothing illegal.
 - The built-in offline engine is canned text and always non-explicit.
 - Edit names, ages, personalities and voices in the `COMPANIONS` config at the top of `app.js`. Keep every age 25 or older.
 
 ## AI engines (Settings → AI engine)
 
-- Built-in offline
+- Built-in offline (also used automatically while Ollama is unreachable)
 - Phone (Ollama) – qwen3:1.7b
-- Phone (Ollama) – uncensored: `dolphin-phi` (2.7B, ~1.6 GB free space needed)
+- Phone (Ollama) – uncensored: `dolphin-phi` (2.7B, ~1.6 GB free space needed) — **the default since 2.2.0, auto-detected on open**
 - OpenRouter – uncensored (your key): default `cognitivecomputations/dolphin-mistral-24b-venice-edition`, alternates `thedrummer/cydonia-24b-v4.1`, `gryphe/mythomax-l2-13b`. The key is stored only on the device and sent only to openrouter.ai.
 - Any OpenAI-compatible `/v1/chat/completions` endpoint
 
