@@ -67,7 +67,7 @@ const COMPANIONS = [
 ];
 /* ====================================================================== */
 
-const VERSION = '2.2.0';
+const VERSION = '2.2.1';
 const MEDIA_REV = '3'; // bump when any file in /media is re-encoded, so phones fetch the new copy
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -602,6 +602,7 @@ function engineLabel() {
 // On load (and whenever the tab becomes visible or Settings opens) the app probes the Ollama address.
 // Reachable + model present -> that engine is used. Otherwise replies come from the built-in offline engine
 // and the status line says so. Only the two Ollama engines are probed; an explicit offline/openrouter/openai choice is never touched.
+*/
 const conn = { state: 'idle', note: '' }; // idle | checking | ok | nomodel | down | off
 const usesOllama = () => settings.engine === 'ollama' || settings.engine === 'ollama_unc';
 const ollamaWanted = () => settings.engine === 'ollama_unc' ? settings.ollamaUncModel : settings.ollamaModel;
