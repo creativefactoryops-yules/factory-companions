@@ -73,7 +73,7 @@ const COMPANIONS = [
 ];
 /* ====================================================================== */
 
-const VERSION = '2.3.3';
+const VERSION = '2.3.4';
 const MEDIA_REV = '3'; // bump when any file in /media is re-encoded, so phones fetch the new copy
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -538,11 +538,11 @@ function redact(msg) {
 function engineRequest(c, history) {
   const e = settings.engine;
   const msgs = [{ role: 'system', content: systemPrompt(c) },
-    ...history.filter(m => !m.blocked).slice(-16).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }))];
+    ...history.filter(m => !m.blocked).slice(-10).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.text).slice(0,600) }))];
   const headers = { 'Content-Type': 'application/json' };
   let url, model;
   if (e === 'ollama' || e === 'ollama_unc') {
-    url = settings.ollamaUrl.replace(/\/+$/, '') + '/v1/chat/completions';
+    url = settings.ollamaUrl.replace(/\/+$/, '') + '/api/chat'; // native: supports keep_alive + num_ctx (v1 compat ignores them)
     model = e === 'ollama' ? settings.ollamaModel : settings.ollamaUncModel;
     if (settings.ollamaNoThink && /^qwen3/i.test(model)) msgs[0].content += ' /no_think';
   } else if (e === 'openrouter') {
@@ -556,7 +556,9 @@ function engineRequest(c, history) {
     url = settings.oaUrl; model = settings.oaModel;
     if (settings.oaKey) headers.Authorization = 'Bearer ' + settings.oaKey;
   }
-  const body = { model, messages: msgs, stream: true, temperature: 0.92, max_tokens: adultOn() ? 240 : 180 };
+  const body = (e === 'ollama' || e === 'ollama_unc')
+    ? { model, messages: msgs, stream: true, keep_alive: '30m', options: { temperature: 0.92, num_predict: adultOn() ? 180 : 140, num_ctx: 2048 } }
+    : { model, messages: msgs, stream: true, temperature: 0.92, max_tokens: adultOn() ? 240 : 180 };
   return { url, headers, body };
 }
 function httpError(status, detail) {
@@ -572,7 +574,7 @@ class Aborted extends Error { constructor() { super('aborted'); this.name = 'Abo
 async function chatCompletion(c, history, onDelta, signal) {
   const { url, headers, body } = engineRequest(c, history);
   const ctl = new AbortController(); let to;
-  const arm = () => { clearTimeout(to); to = setTimeout(() => ctl.abort(), 120000); };
+  const arm = (ms=180000) => { clearTimeout(to); to = setTimeout(() => ctl.abort(), ms); }; // 180s to first token (phone model load), then 60s stall
   const onOuter = () => ctl.abort();
   if (signal) { if (signal.aborted) throw new Aborted(); signal.addEventListener('abort', onOuter, { once: true }); }
   arm();
@@ -590,23 +592,24 @@ async function chatCompletion(c, history, onDelta, signal) {
     }
     const ct = r.headers.get('content-type') || '';
     let out = '';
-    if (r.body && ct.includes('text/event-stream')) {
+    if (r.body && (ct.includes('text/event-stream') || ct.includes('ndjson') || url.endsWith('/api/chat'))) {
       const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
       outer: while (true) {
         const { value, done } = await reader.read();
         if (done) break;
-        arm();
+        arm(60000);
         buf += dec.decode(value, { stream: true });
         let i;
         while ((i = buf.indexOf('\n')) >= 0) {
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-          if (!line.startsWith('data:')) continue;
-          const data = line.slice(5).trim();
-          if (data === '[DONE]') { reader.cancel().catch(() => {}); break outer; }
+          const data = line.startsWith('data:') ? line.slice(5).trim() : line;
+          if (!data.startsWith('{')) continue;
+          if (data === '[DONE]' || j.done === true && false) { reader.cancel().catch(() => {}); break outer; }
           let j; try { j = JSON.parse(data); } catch { continue; }
           if (j.error) throw new EngineError('The AI service reported an error (' + redact(j.error.message || j.error) + ')');
-          const d = j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content ?? '';
+          const d = j.message?.content ?? j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content ?? '';
           if (d) { out += d; onDelta && onDelta(cleanReply(out)); }
+          if (j.done) { reader.cancel().catch(() => {}); break outer; }
         }
       }
     } else {
@@ -637,7 +640,7 @@ function engineLabel() {
 const conn = { state: 'idle', note: '' }; // idle | checking | ok | nomodel | down | off
 const usesOllama = () => settings.engine === 'ollama' || settings.engine === 'ollama_unc';
 const ollamaWanted = () => settings.engine === 'ollama_unc' ? settings.ollamaUncModel : settings.ollamaModel;
-const activeEngine = () => (usesOllama() && conn.state !== 'ok') ? 'offline' : settings.engine;
+const activeEngine = () => settings.engine; // probe is advisory only: a slow/checking probe must never force offline replies
 function setConn(state, note = '') {
   conn.state = state; conn.note = note;
   renderConn();
@@ -672,10 +675,11 @@ function renderConn() {
 }
 let probeSeq=0;
 async function probeOllama(attempt=0) {
-  const seq=++probeSeq;
+  if (pending) return; // never probe mid-generation (single-parallel Ollama queues it and it times out)
+  const seq=++probeSeq; const wasOk = conn.state==='ok';
   if (!usesOllama()) { conn.state = 'off'; conn.note = ''; renderConn(); return; }
-  setConn('checking');
-  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 2500);
+  if (!wasOk) setConn('checking');
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 8000);
   try {
     // The page is https and Ollama is http://localhost; browsers allow localhost, but a block lands in the catch below.
     const r = await fetch(settings.ollamaUrl.replace(/\/+$/, '') + '/api/tags', { signal: ctl.signal, credentials: 'omit', cache: 'no-store' });
@@ -688,7 +692,7 @@ async function probeOllama(attempt=0) {
     else setConn('ok');
   } catch (e) {
     conn.note = e && e.name === 'AbortError' ? 'timeout' : 'network';
-    setConn('down'); // unreachable, CORS/mixed-content blocked, or timed out: offline replies, never a broken chat
+    if (!wasOk) setConn('down'); // one failed re-probe does not downgrade a working connection // unreachable, CORS/mixed-content blocked, or timed out: offline replies, never a broken chat
   } finally { clearTimeout(to); }
   // auto-retry a few times (Ollama may still be starting); manual Retry tap resets the count
   if(seq===probeSeq && attempt<3 && (conn.state==='down'||conn.state==='nomodel')){
@@ -804,7 +808,13 @@ async function send(text, source) {
       reply = offlineReply(c, text, hist);
     } else {
       try {
-        reply = await chatCompletion(c, hist, (partial) => { if (pending === me) showDraft(c, partial); }, signal);
+        let streamed=false;
+        try { reply = await chatCompletion(c, hist, (partial) => { streamed=true; if (pending === me) showDraft(c, partial); }, signal); }
+        catch (e1) {
+          if (e1 instanceof Aborted || signal.aborted || streamed) throw e1;
+          await wait(1500, signal); // dropped localhost socket / model reload: retry once
+          reply = await chatCompletion(c, hist, (partial) => { if (pending === me) showDraft(c, partial); }, signal);
+        }
         const outHit = checkContent(reply, true);
         if (outHit) reply = refusal(c, outHit.cat);
       } catch (e) {
