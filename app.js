@@ -73,7 +73,7 @@ const COMPANIONS = [
 ];
 /* ====================================================================== */
 
-const VERSION = '2.3.4';
+const VERSION = '2.3.5';
 const MEDIA_REV = '3'; // bump when any file in /media is re-encoded, so phones fetch the new copy
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -86,7 +86,7 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const OPENROUTER_MODELS = ['cognitivecomputations/dolphin-mistral-24b-venice-edition', 'thedrummer/cydonia-24b-v4.1', 'gryphe/mythomax-l2-13b'];
 const DEFAULT_SETTINGS = {
   engine: 'ollama_unc', // 2.2.0: Dolphin Phi (uncensored) on this phone is the default; falls back to offline replies while Ollama is unreachable
-  ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen2.5:3b', ollamaUncModel: 'wizard-vicuna-uncensored', ollamaNoThink: true,
+  ollamaUrl: 'http://localhost:11434', ollamaModel: 'huihui_ai/huihui-moe-abliterated:1.5b', ollamaUncModel: 'huihui_ai/huihui-moe-abliterated:1.5b', ollamaNoThink: true,
   orModel: OPENROUTER_MODELS[0], orKey: '',
   oaUrl: 'https://api.openai.com/v1/chat/completions', oaModel: 'gpt-4o-mini', oaKey: '',
   speak: true, speakChat: false, reduceMotion: null, adult: true, // 2.2.0: mature mode is the default once the 18+ gate is passed
@@ -94,17 +94,18 @@ const DEFAULT_SETTINGS = {
 const ENGINES = ['offline', 'ollama', 'ollama_unc', 'openrouter', 'openai'];
 const ENGINE_HELP = {
   offline: 'Pre-written replies, no AI. Always works offline and always stays non-explicit.',
-  ollama: 'Daily model qwen2.5:3b on your phone. Private, smart, shy about mature topics. Pick Coding/Explicit below.',
+  ollama: 'Explicit models only on your phone. Moe 1.5b is fastest; wizard writes best. Private, follows mature mode.',
   ollama_unc: 'Uncensored on your phone: moe 1.5b (fastest explicit), wizard-vicuna (best writing), dolphin-phi, abliterated qwen, hermes3 roleplay, companion. Private, follows mature mode.',
   openrouter: 'Bigger uncensored models online through OpenRouter. Needs your own key, which stays on this device.',
   openai: 'Any OpenAI-compatible chat completions service. Your key stays on this device.',
 };
-const OLLAMA_PICKER=[['Daily','qwen2.5:3b'],['Fast','qwen2.5:1.5b-instruct'],['Coding','qwen2.5-coder:3b'],['Explicit fastest — moe 1.5b','huihui_ai/huihui-moe-abliterated:1.5b'],['Explicit fast','dolphin-phi'],['Explicit+ best','wizard-vicuna-uncensored'],['Abliterated','huihui_ai/qwen3-abliterated:1.7b'],['Roleplay — hermes3','hermes3:3b-llama3.2-q2_K'],['Companion','companion:latest'],['Vision','moondream']];
+const OLLAMA_PICKER=[['Explicit fastest — moe 1.5b','huihui_ai/huihui-moe-abliterated:1.5b'],['Explicit fast — dolphin-phi','dolphin-phi'],['Explicit+ best — wizard-vicuna','wizard-vicuna-uncensored'],['Abliterated — qwen3 1.7b','huihui_ai/qwen3-abliterated:1.7b'],['Roleplay — hermes3','hermes3:3b-llama3.2-q2_K'],['Companion — companion','companion:latest']];
 let settings = Object.assign({}, DEFAULT_SETTINGS, LS.get('settings', {}));
-if(settings.ollamaModel==='qwen3:1.7b')settings.ollamaModel='qwen2.5:3b';
+if(!OLLAMA_PICKER.some(p=>p[1]===settings.ollamaModel))settings.ollamaModel='huihui_ai/huihui-moe-abliterated:1.5b'; if(!OLLAMA_PICKER.some(p=>p[1]===settings.ollamaUncModel))settings.ollamaUncModel='huihui_ai/huihui-moe-abliterated:1.5b';
 // 2.3.1: auto-connect to Wizard. First load on this build selects wizard-vicuna-uncensored and saves it,
 // so no picker step is needed. After that the picker choice is respected (wizardAutoV flag).
-if(settings.wizardAutoV!==1){settings.engine='ollama_unc';settings.ollamaUncModel='wizard-vicuna-uncensored';settings.wizardAutoV=1;LS.set('settings',settings);}
+// 2.3.5: explicit models only in picker; moe fastest is auto-connect default (wizard was slow on phone).
+if(settings.moeAutoV!==1){settings.engine='ollama_unc';settings.ollamaUncModel='huihui_ai/huihui-moe-abliterated:1.5b';settings.ollamaModel='huihui_ai/huihui-moe-abliterated:1.5b';settings.moeAutoV=1;settings.wizardAutoV=1;LS.set('settings',settings);}
 // 2.3.3: picker adds moe 1.5b (explicit fastest), hermes3 roleplay, companion. Wizard stays auto-connect default.
 // 2.3.2: friend-share tunnel. ?ollama=https://xxxx.trycloudflare.com points this browser at the owner's
 // Termux Ollama through a Cloudflare quick tunnel, persists it, and auto-connects Wizard through it.
@@ -122,7 +123,7 @@ const isTunnelUrl=(v)=>{try{return /\.trycloudflare\.com$/i.test(new URL(v).host
 try{
   const q=new URLSearchParams(location.search).get('ollama');
   const clean=q?normalizeOllamaUrl(q):'';
-  if(clean){settings.ollamaUrl=clean;settings.engine='ollama_unc';settings.ollamaUncModel='wizard-vicuna-uncensored';settings.wizardAutoV=1;LS.set('settings',settings);}
+  if(clean){settings.ollamaUrl=clean;settings.engine='ollama_unc';settings.ollamaUncModel='huihui_ai/huihui-moe-abliterated:1.5b';settings.moeAutoV=1;settings.wizardAutoV=1;LS.set('settings',settings);}
 }catch{}
 settings.ollamaUrl=normalizeOllamaUrl(settings.ollamaUrl)||DEFAULT_SETTINGS.ollamaUrl;
 if (!ENGINES.includes(settings.engine)) settings.engine = DEFAULT_SETTINGS.engine;
@@ -645,8 +646,9 @@ function setConn(state, note = '') {
   conn.state = state; conn.note = note;
   renderConn();
 }
-const WIZARD='wizard-vicuna-uncensored';
+const WIZARD='wizard-vicuna-uncensored'; const MOE='huihui_ai/huihui-moe-abliterated:1.5b';
 const isWizard=()=>settings.engine==='ollama_unc'&&settings.ollamaUncModel===WIZARD;
+const isMoe=()=>settings.engine==='ollama_unc'&&settings.ollamaUncModel===MOE;
 function connCommand(){
   if(conn.state==='nomodel')return 'ollama pull '+ollamaWanted();
   if(conn.state==='down'&&!isTunnelUrl(settings.ollamaUrl))return "OLLAMA_ORIGINS='*' ollama serve";
@@ -654,11 +656,11 @@ function connCommand(){
 }
 function connText() {
   if (!usesOllama()) return '';
-  const m = ollamaWanted(), wiz=isWizard();
-  if (conn.state === 'checking') return wiz?'Connecting to Wizard…':`Checking ${m}…`;
-  if (conn.state === 'ok') return (wiz?'Wizard connected':`${m} · connected`)+(isTunnelUrl(settings.ollamaUrl)?' via tunnel':'');
-  if (conn.state === 'nomodel') return wiz?'Wizard not pulled yet — tap Copy, paste in Termux, then tap Retry':`${m} not found in Ollama · offline replies until you pull it`;
-  if (conn.state === 'down') return isTunnelUrl(settings.ollamaUrl)?'Tunnel not reachable — owner: keep Termux + cloudflared running, then tap Retry':(wiz?'Ollama not running — tap Copy, paste in Termux, then tap Retry':`${m} not reachable · offline replies until Ollama is running`);
+  const m = ollamaWanted(), wiz=isWizard(), moe=isMoe(), label=wiz?'Wizard':(moe?'Moe':m);
+  if (conn.state === 'checking') return `Connecting to ${label}…`;
+  if (conn.state === 'ok') return `${label} connected`+(isTunnelUrl(settings.ollamaUrl)?' via tunnel':'');
+  if (conn.state === 'nomodel') return `${label} not pulled yet — tap Copy, paste in Termux, then tap Retry`;
+  if (conn.state === 'down') return isTunnelUrl(settings.ollamaUrl)?'Tunnel not reachable — owner: keep Termux + cloudflared running, then tap Retry':'Ollama not running — tap Copy, paste in Termux, then tap Retry';
   return '';
 }
 function renderConn() {
