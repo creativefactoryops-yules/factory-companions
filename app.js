@@ -105,6 +105,25 @@ if(settings.ollamaModel==='qwen3:1.7b')settings.ollamaModel='qwen2.5:3b';
 // 2.3.1: auto-connect to Wizard. First load on this build selects wizard-vicuna-uncensored and saves it,
 // so no picker step is needed. After that the picker choice is respected (wizardAutoV flag).
 if(settings.wizardAutoV!==1){settings.engine='ollama_unc';settings.ollamaUncModel='wizard-vicuna-uncensored';settings.wizardAutoV=1;LS.set('settings',settings);}
+// 2.3.2: friend-share tunnel. ?ollama=https://xxxx.trycloudflare.com points this browser at the owner's
+// Termux Ollama through a Cloudflare quick tunnel, persists it, and auto-connects Wizard through it.
+// Anyone with that link can use that Ollama while the tunnel is up (Ollama has no password) - UI warns.
+function normalizeOllamaUrl(v){
+  try{
+    const u=new URL(String(v||'').trim());
+    if(u.protocol!=='https:'&&u.protocol!=='http:')return '';
+    u.pathname=u.pathname.replace(/\/(api\/tags|v1\/chat\/completions)?\/*$/,'');
+    u.search='';u.hash='';
+    return u.toString().replace(/\/+$/,'');
+  }catch{return '';}
+}
+const isTunnelUrl=(v)=>{try{return /\.trycloudflare\.com$/i.test(new URL(v).hostname);}catch{return false;}};
+try{
+  const q=new URLSearchParams(location.search).get('ollama');
+  const clean=q?normalizeOllamaUrl(q):'';
+  if(clean){settings.ollamaUrl=clean;settings.engine='ollama_unc';settings.ollamaUncModel='wizard-vicuna-uncensored';settings.wizardAutoV=1;LS.set('settings',settings);}
+}catch{}
+settings.ollamaUrl=normalizeOllamaUrl(settings.ollamaUrl)||DEFAULT_SETTINGS.ollamaUrl;
 if (!ENGINES.includes(settings.engine)) settings.engine = DEFAULT_SETTINGS.engine;
 // 2.2.0 migration: builds before 2.2.0 stored adult:false by default. Flip it on once for adults who passed the gate; the user can still turn it off in Settings afterwards.
 // (mature-mode default migration happens in init(), right after the gate)
@@ -626,16 +645,16 @@ const WIZARD='wizard-vicuna-uncensored';
 const isWizard=()=>settings.engine==='ollama_unc'&&settings.ollamaUncModel===WIZARD;
 function connCommand(){
   if(conn.state==='nomodel')return 'ollama pull '+ollamaWanted();
-  if(conn.state==='down')return "OLLAMA_ORIGINS='*' ollama serve";
+  if(conn.state==='down'&&!isTunnelUrl(settings.ollamaUrl))return "OLLAMA_ORIGINS='*' ollama serve";
   return '';
 }
 function connText() {
   if (!usesOllama()) return '';
   const m = ollamaWanted(), wiz=isWizard();
   if (conn.state === 'checking') return wiz?'Connecting to Wizard…':`Checking ${m}…`;
-  if (conn.state === 'ok') return wiz?'Wizard connected':`${m} · connected`;
+  if (conn.state === 'ok') return (wiz?'Wizard connected':`${m} · connected`)+(isTunnelUrl(settings.ollamaUrl)?' via tunnel':'');
   if (conn.state === 'nomodel') return wiz?'Wizard not pulled yet — tap Copy, paste in Termux, then tap Retry':`${m} not found in Ollama · offline replies until you pull it`;
-  if (conn.state === 'down') return wiz?'Ollama not running — tap Copy, paste in Termux, then tap Retry':`${m} not reachable · offline replies until Ollama is running`;
+  if (conn.state === 'down') return isTunnelUrl(settings.ollamaUrl)?'Tunnel not reachable — owner: keep Termux + cloudflared running, then tap Retry':(wiz?'Ollama not running — tap Copy, paste in Termux, then tap Retry':`${m} not reachable · offline replies until Ollama is running`);
   return '';
 }
 function renderConn() {
@@ -648,6 +667,7 @@ function renderConn() {
   }
   if (copy) { const cmd=connCommand(); copy.hidden=!cmd; copy.textContent=cmd?'Copy: '+cmd:''; copy.dataset.cmd=cmd; }
   if (info) { info.textContent = t; info.hidden = !t; info.dataset.state = conn.state; }
+  const warn=$('#tunnel-warn'); if(warn) warn.hidden=!isTunnelUrl(settings.ollamaUrl);
 }
 let probeSeq=0;
 async function probeOllama(attempt=0) {
@@ -1256,7 +1276,7 @@ function onEngineChange() {
 }
 function readSettings() {
   settings.engine = ENGINES.includes($('#engine').value) ? $('#engine').value : 'offline';
-  settings.ollamaUrl = $('#ollama-url').value.trim() || DEFAULT_SETTINGS.ollamaUrl;
+  settings.ollamaUrl = normalizeOllamaUrl($('#ollama-url').value) || DEFAULT_SETTINGS.ollamaUrl;
   settings.ollamaModel = draft.ollamaModel; settings.ollamaUncModel = draft.ollamaUncModel;
   if (settings.engine === 'ollama' || settings.engine === 'ollama_unc') settings[ollamaKey(settings.engine)] = $('#ollama-model').value.trim() || DEFAULT_SETTINGS[ollamaKey(settings.engine)];
   settings.ollamaNoThink = $('#ollama-nothink').checked;

@@ -8,11 +8,11 @@
  * Since 2.2.0 this worker lives at the repo root (/factory-companions/) and serves the app there; the build used to be
  * in /v2/. Cache names start with "fcv2-" and this worker only deletes "fcv2-*" caches plus the old root build's
  * "factory-*" caches (so a phone that had the pre-2.2 root app never sees its stale index.html again). */
-const VERSION = 'fcv2-2.3.1';
+const VERSION = 'fcv2-2.3.2';
 const SHELL = VERSION + '-shell';
 const MEDIA = 'fcv2-media-r3'; // must match MEDIA_REV in app.js
 const MINE = (k) => k.startsWith('fcv2-') || /^factory-v\d+$/.test(k);
-const SHELL_FILES = ['./', 'index.html', 'styles.css?v=2.3.1', 'app.js?v=2.3.1', 'manifest.webmanifest',
+const SHELL_FILES = ['./', 'index.html', 'styles.css?v=2.3.2', 'app.js?v=2.3.2', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/apple-touch-icon.png',
   'media/c1-face.jpg?v=3', 'media/c2-face.jpg?v=3', 'media/c3-face.jpg?v=3', 'media/c4-face.jpg?v=3', 'media/c5-face.jpg?v=3', 'media/c6-face.jpg?v=3'];
 

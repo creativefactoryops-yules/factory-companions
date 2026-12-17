@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=2.3.1">
+<link rel="stylesheet" href="styles.css?v=2.3.2">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -69,6 +69,7 @@
   </header>
   <button id="conn-line" class="conn-line" type="button" data-state="idle" aria-live="polite" hidden></button>
   <button id="conn-copy" class="conn-line" type="button" hidden></button>
+  <p id="tunnel-warn" class="conn-line" role="note" hidden>Shared tunnel link: anyone with this link can use the owner's Ollama while the tunnel is up. Ollama has no password — owner, close the tunnel after feedback.</p>
 
   <main id="main" tabindex="-1">
     <h1 class="sr-only">Factory Companions</h1>
@@ -181,7 +182,7 @@
           <p><strong>Phone (Ollama), uncensored:</strong> wizard-vicuna-uncensored (best explicit writing) or dolphin-phi (faster). They follow mature mode instead of refusing. In Termux:</p>
           <pre class="cmd" tabindex="0" aria-label="Command">ollama pull dolphin-phi</pre>
           <pre class="cmd" tabindex="0" aria-label="Command">OLLAMA_ORIGINS='*' ollama serve</pre>
-          <p>OLLAMA_ORIGINS lets this web app talk to Ollama. Leave Termux running. This app checks for Ollama on its own when it opens: the line under the top bar says whether your picked model is connected. While it is not reachable you get the built-in offline replies. Pull the picked model if missing, e.g. <code>ollama pull wizard-vicuna-uncensored</code>. Note: this https page talks to http://localhost on your own phone — browsers allow localhost; if blocked, allow local-network access, keep Termux running, offline replies are the fallback. If Chrome asks about devices on your local network, choose Allow.</p>
+          <p>OLLAMA_ORIGINS lets this web app talk to Ollama. Leave Termux running. This app checks for Ollama on its own when it opens: the line under the top bar says whether your picked model is connected. While it is not reachable you get the built-in offline replies. Pull the picked model if missing, e.g. <code>ollama pull wizard-vicuna-uncensored</code>. Note: this https page talks to http://localhost on your own phone — browsers allow localhost; if blocked, allow local-network access, keep Termux running, offline replies are the fallback. If Chrome asks about devices on your local network, choose Allow. Friend share: open this site with ?ollama=https://xxxx.trycloudflare.com and it auto-connects Wizard through the owner tunnel and saves that address here. Warning: anyone with that link can use the owner Ollama while the tunnel is up; Ollama has no password, so close the tunnel after feedback.</p>
           <p><strong>OpenRouter (your key):</strong> bigger uncensored models online. Default Dolphin Mistral 24B Venice Edition; Cydonia 24B and MythoMax 13B are alternates. The key stays on this device and is sent only to openrouter.ai. OpenRouter is paid, with some free models.</p>
           <p><strong>OpenAI-compatible:</strong> any /v1/chat/completions service. The key stays on this device and goes only to the address you type.</p>
         </details>
@@ -272,7 +273,7 @@
         <p id="engine-help" class="muted small-text"></p>
         <fieldset id="fs-ollama">
           <legend>Ollama on this phone</legend>
-          <label for="ollama-url">Address</label>
+          <label for="ollama-url">Ollama address (localhost, or friend-share tunnel https://….trycloudflare.com)</label>
           <input id="ollama-url" type="url" inputmode="url" autocomplete="off">
           <label for="ollama-picker">Pick her brain</label>
           <select id="ollama-picker"><option value="qwen2.5:3b">Daily — qwen2.5:3b</option><option value="qwen2.5:1.5b-instruct">Fast — qwen2.5:1.5b</option><option value="qwen2.5-coder:3b">Coding — qwen2.5-coder:3b</option><option value="dolphin-phi">Explicit fast — dolphin-phi</option><option value="wizard-vicuna-uncensored">Explicit+ best — wizard-vicuna</option><option value="huihui_ai/qwen3-abliterated:1.7b">Abliterated — qwen3 1.7b</option><option value="moondream">Vision — moondream</option></select>
@@ -319,6 +320,6 @@
 </dialog>
 
 <div id="announce" class="sr-only" aria-live="polite"></div>
-<script src="app.js?v=2.3.1"></script>
+<script src="app.js?v=2.3.2"></script>
 </body>
 </html>
