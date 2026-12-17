@@ -73,7 +73,7 @@ const COMPANIONS = [
 ];
 /* ====================================================================== */
 
-const VERSION = '2.3.0';
+const VERSION = '2.3.1';
 const MEDIA_REV = '3'; // bump when any file in /media is re-encoded, so phones fetch the new copy
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -102,6 +102,9 @@ const ENGINE_HELP = {
 const OLLAMA_PICKER=[['Daily','qwen2.5:3b'],['Fast','qwen2.5:1.5b-instruct'],['Coding','qwen2.5-coder:3b'],['Explicit (fast)','dolphin-phi'],['Explicit+ (best)','wizard-vicuna-uncensored'],['Abliterated','huihui_ai/qwen3-abliterated:1.7b'],['Vision','moondream']];
 let settings = Object.assign({}, DEFAULT_SETTINGS, LS.get('settings', {}));
 if(settings.ollamaModel==='qwen3:1.7b')settings.ollamaModel='qwen2.5:3b';
+// 2.3.1: auto-connect to Wizard. First load on this build selects wizard-vicuna-uncensored and saves it,
+// so no picker step is needed. After that the picker choice is respected (wizardAutoV flag).
+if(settings.wizardAutoV!==1){settings.engine='ollama_unc';settings.ollamaUncModel='wizard-vicuna-uncensored';settings.wizardAutoV=1;LS.set('settings',settings);}
 if (!ENGINES.includes(settings.engine)) settings.engine = DEFAULT_SETTINGS.engine;
 // 2.2.0 migration: builds before 2.2.0 stored adult:false by default. Flip it on once for adults who passed the gate; the user can still turn it off in Settings afterwards.
 // (mature-mode default migration happens in init(), right after the gate)
@@ -619,26 +622,36 @@ function setConn(state, note = '') {
   conn.state = state; conn.note = note;
   renderConn();
 }
+const WIZARD='wizard-vicuna-uncensored';
+const isWizard=()=>settings.engine==='ollama_unc'&&settings.ollamaUncModel===WIZARD;
+function connCommand(){
+  if(conn.state==='nomodel')return 'ollama pull '+ollamaWanted();
+  if(conn.state==='down')return "OLLAMA_ORIGINS='*' ollama serve";
+  return '';
+}
 function connText() {
   if (!usesOllama()) return '';
-  const m = ollamaWanted();
-  if (conn.state === 'checking') return `Checking ${m}…`;
-  if (conn.state === 'ok') return `${m} · connected`;
-  if (conn.state === 'nomodel') return `${m} not found in Ollama · offline replies until you pull it (tap to retry)`;
-  if (conn.state === 'down') return `${m} not reachable · offline replies until Ollama is running (tap to retry)`;
+  const m = ollamaWanted(), wiz=isWizard();
+  if (conn.state === 'checking') return wiz?'Connecting to Wizard…':`Checking ${m}…`;
+  if (conn.state === 'ok') return wiz?'Wizard connected':`${m} · connected`;
+  if (conn.state === 'nomodel') return wiz?'Wizard not pulled yet — tap Copy, paste in Termux, then tap Retry':`${m} not found in Ollama · offline replies until you pull it`;
+  if (conn.state === 'down') return wiz?'Ollama not running — tap Copy, paste in Termux, then tap Retry':`${m} not reachable · offline replies until Ollama is running`;
   return '';
 }
 function renderConn() {
   const t = connText();
-  const line = $('#conn-line'), info = $('#conn-info');
+  const line = $('#conn-line'), info = $('#conn-info'), copy = $('#conn-copy');
   if (line) {
-    line.hidden = !t; line.textContent = t;
+    line.hidden = !t; line.textContent = t ? t + (conn.state==='ok'||conn.state==='checking'?'':' · Retry') : '';
     line.dataset.state = conn.state;
     line.title = t ? 'Tap to check the connection again' : '';
   }
+  if (copy) { const cmd=connCommand(); copy.hidden=!cmd; copy.textContent=cmd?'Copy: '+cmd:''; copy.dataset.cmd=cmd; }
   if (info) { info.textContent = t; info.hidden = !t; info.dataset.state = conn.state; }
 }
-async function probeOllama() {
+let probeSeq=0;
+async function probeOllama(attempt=0) {
+  const seq=++probeSeq;
   if (!usesOllama()) { conn.state = 'off'; conn.note = ''; renderConn(); return; }
   setConn('checking');
   const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 2500);
@@ -649,13 +662,17 @@ async function probeOllama() {
     const j = await r.json();
     const names = ((j && (j.models || j.data)) || []).map(m => String(m.name || m.id || '').toLowerCase()).filter(Boolean);
     const want = ollamaWanted().toLowerCase();
-    const hit = names.some(n => n === want || n.startsWith(want + ':') || (settings.engine === 'ollama_unc' && /^dolphin-phi(:|$)/.test(n)));
+    const hit = names.some(n => n === want || n.startsWith(want + ':'));
     if (!hit) { conn.note = 'model missing'; setConn('nomodel'); }
     else setConn('ok');
   } catch (e) {
     conn.note = e && e.name === 'AbortError' ? 'timeout' : 'network';
     setConn('down'); // unreachable, CORS/mixed-content blocked, or timed out: offline replies, never a broken chat
   } finally { clearTimeout(to); }
+  // auto-retry a few times (Ollama may still be starting); manual Retry tap resets the count
+  if(seq===probeSeq && attempt<3 && (conn.state==='down'||conn.state==='nomodel')){
+    setTimeout(()=>{ if(seq===probeSeq) probeOllama(attempt+1); }, 4000*(attempt+1));
+  }
 }
 
 /* ---------------- conversation ---------------- */
@@ -1514,6 +1531,10 @@ function wire() {
   $('#settings-form').addEventListener('submit', (e) => e.preventDefault()); // Enter in a field never closes or saves by surprise
   $('#engine').addEventListener('change', onEngineChange); const pk=$('#ollama-picker'); if(pk)pk.addEventListener('change',()=>{ $('#ollama-model').value=pk.value; if(/dolphin|wizard|abliterated/.test(pk.value)&&$('#engine').value==='ollama'){ $('#engine').value='ollama_unc'; onEngineChange(); $('#ollama-model').value=pk.value; } });
   $('#conn-line').addEventListener('click', () => probeOllama());
+  const cc=$('#conn-copy'); if(cc)cc.addEventListener('click', async()=>{ const cmd=cc.dataset.cmd||''; if(!cmd)return;
+    try{ await navigator.clipboard.writeText(cmd); cc.textContent='Copied — paste in Termux'; }
+    catch{ cc.textContent=cmd; }
+    setTimeout(()=>probeOllama(),1500); });
   $('#opt-adult').addEventListener('change', () => {
     const need = $('#opt-adult').checked && !settings.adult;
     $('#adult-confirm-wrap').hidden = !need; $('#adult-confirm').checked = false; $('#adult-error').textContent = '';
