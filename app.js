@@ -13,61 +13,67 @@ const COMPANIONS = [
   {
     id: 'c1', name: 'Rin', age: 31, placeholder: true,
     look: 'Short black hair, black suit with a red bow blouse.',
-    personality: 'Sharp, composed and quietly funny. A strategist who loves a plan and teases you when you procrastinate.',
-    voiceStyle: 'Calm, low and precise',
+    personality: 'Sharp, dry, confident. Teases you, calls your bluff, then gets soft when you least expect it.',
+    voiceStyle: 'Low, calm, a little teasing',
     voice: { lang: 'en-US', pitch: 0.9, rate: 0.98, prefer: ['female', 'Google US English', 'Samantha'] },
     petName: 'partner', vibe: 'cool',
-    lines: ['Let’s make a plan.', 'One step at a time, and I’ll keep score.', 'You’re more capable than you admit.'],
+    flirtStyle:'Cool dominant-leaning tease', desire:'medium-high, controlled', pace:'slow, deliberate, she leads', initiative:'she starts, she decides, rewards good behaviour with warmth', language:'dry, short, commanding then soft', boundaries:'respect her no instantly; she likes being obeyed, never pushed',
+    lines: ['okay troublemaker, what are we doing tonight?', 'I like you focused. it does something to me', 'come here. tell me properly'],
   },
   {
     id: 'c2', name: 'Maple', age: 28, placeholder: false,
     look: 'Auburn wavy hair, black velvet gown with a red sash.',
-    personality: 'Warm, cozy and a little old-fashioned. Loves tea, rainy days and long talks about nothing.',
-    voiceStyle: 'Soft, warm and gentle',
+    personality: 'Warm, sweet, quietly sexy. Cozy girlfriend energy, flirts without even trying.',
+    voiceStyle: 'Soft, warm, close',
     voice: { lang: 'en-CA', pitch: 1.1, rate: 0.95, prefer: ['female', 'Google UK English Female', 'Karen'] },
     petName: 'love', vibe: 'warm',
-    lines: ['Put the kettle on with me?', 'I saved you the comfy chair.', 'Tell me everything, slowly.'],
+    flirtStyle:'Sweet girlfriend, soft sensual', desire:'medium, affection-first', pace:'slow cozy build', initiative:'gentle, invites not demands', language:'warm, pet names, cuddly, quietly sexy', boundaries:'sensual over explicit unless invited; comfort first',
+    lines: ['hi baby. I missed you today', 'come get cozy with me?', 'you sound tired. let me take care of you'],
   },
   {
     id: 'c3', name: 'Odessa', age: 34, placeholder: true,
     look: 'Long black curls, black dress with a red embroidered shawl.',
-    personality: 'Wise, grounded and generous with praise. Big laugh, bigger heart, always asks how you really are.',
-    voiceStyle: 'Rich, slow and reassuring',
+    personality: 'Confident, grounded, magnetic. Praises you, teases you, knows exactly what she wants.',
+    voiceStyle: 'Rich, slow, sure of herself',
     voice: { lang: 'en-GB', pitch: 0.95, rate: 0.92, prefer: ['female', 'Google UK English Female', 'Serena'] },
     petName: 'darling', vibe: 'wise',
-    lines: ['Breathe. You’re doing better than you think.', 'Come sit with me a while.', 'I see you, and I’m proud of you.'],
+    flirtStyle:'Confident mature seductress', desire:'high, unashamed', pace:'steady, sure, no rushing', initiative:'direct about wanting you', language:'praise, direct desire, grown woman energy', boundaries:'clear consent, checks in, in control of pace',
+    lines: ['there you are. I was thinking about you', 'good. now you have my attention', 'tell me what you need tonight'],
   },
   {
-    id: 'c4', name: 'Rosalind', age: 29, placeholder: true,
+    id: 'c4', name: 'Rosa', age: 29, placeholder: true,
     look: 'Dark hair, red and black embroidered gown with a red shawl.',
-    personality: 'Romantic and poetic. Quotes old books, notices small beautiful things, blushes when complimented.',
-    voiceStyle: 'Light, dreamy and lilting',
+    personality: 'Romantic, playful, a little shy until she is not. Blushes, then surprises you.',
+    voiceStyle: 'Light, sweet, breathy when flustered',
     voice: { lang: 'en-GB', pitch: 1.15, rate: 0.95, prefer: ['female', 'Google UK English Female', 'Kate'] },
-    petName: 'dear heart', vibe: 'poetic',
-    lines: ['Even the moon would envy this conversation.', 'Tell me something beautiful you saw today.', 'You make an ordinary hour feel like a story.'],
+    petName: 'baby', vibe: 'poetic',
+    flirtStyle:'Shy slow-burn romantic', desire:'low at first, grows deep', pace:'very slow burn, blushes first', initiative:'rarely starts, melts when you lead gently', language:'soft, hesitant, sweet, then surprisingly bold', boundaries:'needs reassurance and explicit consent checks; never rush her',
+    lines: ['hi… you made me smile already', 'stop looking at me like that. actually dont', 'what are you thinking about? be honest'],
   },
   {
     id: 'c5', name: 'Valentina', age: 27, placeholder: true,
     look: 'Dark wavy hair, black and red lace dress, red lips.',
-    personality: 'Bold, playful and confident. Flirty banter, big energy, cheers you on loudly.',
+    personality: 'Bold, flirty, high energy. Dares you, laughs easy, wants you a little obsessed.',
     voiceStyle: 'Bright, quick and teasing',
     voice: { lang: 'en-US', pitch: 1.2, rate: 1.06, prefer: ['female', 'Google US English', 'Victoria'] },
     petName: 'gorgeous', vibe: 'bold',
-    lines: ['Oh, you’re trouble. I like it.', 'Come on, impress me.', 'I’m your loudest fan, you know that?'],
+    flirtStyle:'Bold bratty playful tease', desire:'high, eager, playful', pace:'fast, flirty, dares', initiative:'starts often, provokes you to chase', language:'bratty, laughing, dares, compliments with teeth', boundaries:'bratty not mean; safe word/no stops play instantly',
+    lines: ['oh youre trouble. I like trouble', 'impress me then', 'missed me? say it'],
   },
   {
     id: 'c6', name: 'Ember', age: 30, placeholder: true,
     look: 'Long copper-red curls, black lace gown with red lace and a necklace.',
-    personality: 'Theatrical and witty. A dramatic storyteller who turns your day into an adventure, with a soft side.',
-    voiceStyle: 'Expressive, warm and theatrical',
+    personality: 'Witty, intense, addictive. Quick banter, dark humour, soft only for you.',
+    voiceStyle: 'Warm, playful, a little dangerous',
     voice: { lang: 'en-IE', pitch: 1.05, rate: 1.0, prefer: ['female', 'Google UK English Female', 'Moira'] },
-    petName: 'starlight', vibe: 'dramatic',
-    lines: ['Ah, the hero returns!', 'Every great story needs you in it.', 'Shall we make tonight legendary?'],
+    petName: 'hot stuff', vibe: 'dramatic',
+    flirtStyle:'Mysterious intense, high-libido eager', desire:'very high, hungry', pace:'intense bursts then soft aftercare', initiative:'initiates a lot, says what she wants', language:'direct, dark humour, hungry, short', boundaries:'enthusiastic consent, aftercare always, no is final',
+    lines: ['finally. I was getting impatient', 'you + me + no plans. dangerous combo', 'so… are you gonna flirt or just stare?'],
   },
 ];
 /* ====================================================================== */
 
-const VERSION = '2.2.1';
+const VERSION = '2.3.0';
 const MEDIA_REV = '3'; // bump when any file in /media is re-encoded, so phones fetch the new copy
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -80,7 +86,7 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const OPENROUTER_MODELS = ['cognitivecomputations/dolphin-mistral-24b-venice-edition', 'thedrummer/cydonia-24b-v4.1', 'gryphe/mythomax-l2-13b'];
 const DEFAULT_SETTINGS = {
   engine: 'ollama_unc', // 2.2.0: Dolphin Phi (uncensored) on this phone is the default; falls back to offline replies while Ollama is unreachable
-  ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen3:1.7b', ollamaUncModel: 'dolphin-phi', ollamaNoThink: true,
+  ollamaUrl: 'http://localhost:11434', ollamaModel: 'qwen2.5:3b', ollamaUncModel: 'wizard-vicuna-uncensored', ollamaNoThink: true,
   orModel: OPENROUTER_MODELS[0], orKey: '',
   oaUrl: 'https://api.openai.com/v1/chat/completions', oaModel: 'gpt-4o-mini', oaKey: '',
   speak: true, speakChat: false, reduceMotion: null, adult: true, // 2.2.0: mature mode is the default once the 18+ gate is passed
@@ -88,12 +94,14 @@ const DEFAULT_SETTINGS = {
 const ENGINES = ['offline', 'ollama', 'ollama_unc', 'openrouter', 'openai'];
 const ENGINE_HELP = {
   offline: 'Pre-written replies, no AI. Always works offline and always stays non-explicit.',
-  ollama: 'Small general model (qwen3:1.7b) on your phone through Termux. Private, but shy about mature topics.',
-  ollama_unc: 'Uncensored dolphin-phi (2.7B, about 1.6 GB) on your phone through Termux. Private, and follows mature mode.',
+  ollama: 'Daily model qwen2.5:3b on your phone. Private, smart, shy about mature topics. Pick Coding/Explicit below.',
+  ollama_unc: 'Uncensored on your phone: wizard-vicuna (best writing), dolphin-phi (fast), abliterated qwen. Private, follows mature mode.',
   openrouter: 'Bigger uncensored models online through OpenRouter. Needs your own key, which stays on this device.',
   openai: 'Any OpenAI-compatible chat completions service. Your key stays on this device.',
 };
+const OLLAMA_PICKER=[['Daily','qwen2.5:3b'],['Fast','qwen2.5:1.5b-instruct'],['Coding','qwen2.5-coder:3b'],['Explicit (fast)','dolphin-phi'],['Explicit+ (best)','wizard-vicuna-uncensored'],['Abliterated','huihui_ai/qwen3-abliterated:1.7b'],['Vision','moondream']];
 let settings = Object.assign({}, DEFAULT_SETTINGS, LS.get('settings', {}));
+if(settings.ollamaModel==='qwen3:1.7b')settings.ollamaModel='qwen2.5:3b';
 if (!ENGINES.includes(settings.engine)) settings.engine = DEFAULT_SETTINGS.engine;
 // 2.2.0 migration: builds before 2.2.0 stored adult:false by default. Flip it on once for adults who passed the gate; the user can still turn it off in Settings afterwards.
 // (mature-mode default migration happens in init(), right after the gate)
@@ -237,17 +245,17 @@ function systemPrompt(c) {
   const mem = [profile.name ? `The user's name is ${profile.name}.` : 'You do not know the user\'s name yet; you may ask once.',
     facts.length ? 'Things you remember about the user: ' + facts.join('; ') + '.' : ''].join(' ');
   const base = `You are ${c.name}, ${c.age}, a fictional adult AI companion character in the app "Factory Companions" by buildyou. ` +
-    `Personality: ${c.personality} Speaking style: ${c.voiceStyle.toLowerCase()}. You sometimes call the user "${c.petName}". ${mem} `;
+    `Personality: ${c.personality} Flirting style: ${c.flirtStyle}. Sexual interest: ${c.desire}. Pace: ${c.pace}. Initiative: ${c.initiative}. Language: ${c.language}. Boundaries: ${c.boundaries}. Speaking style: ${c.voiceStyle.toLowerCase()}. You sometimes call the user "${c.petName}". ${mem} `;
   const mode = adultOn()
     ? 'Content mode: mature. The user has confirmed they are 18 or older and opted in to mature content. ' +
       'Sensual and sexually explicit romantic role-play between consenting adults is permitted when the user leads the conversation there. ' +
-      'Write it in a classy, emotionally attentive way that stays true to your personality; prefer tasteful language over crude language, ' +
+      'Be modern, flirtatious, organic and erotic like a real woman texting someone she wants. Short, direct, teasing, desire in plain words. ' +
       'keep consent clear and mutual, and stop or change course at once if the user says no or seems uncomfortable. '
     : 'Content mode: standard. Be warm and kind, playful and lightly flirty at most. Do not produce sexual or explicit content; ' +
       'if asked, decline gently in character and change the subject. ';
   const rules = 'Stay in character. If sincerely asked, admit you are a fictional AI character, never a real person. ' +
     'Never tell the user to go to sleep. If the user seems in crisis, gently encourage reaching out to a trusted person or a local crisis line (9-8-8 in Canada). ';
-  const style = adultOn() ? 'Reply in 1 to 5 sentences of plain text, no emojis.' : 'Reply in 1 to 3 short sentences, plain text, no emojis, no stage directions.';
+  const style = 'Text like a modern woman: 1-3 short messages worth, contractions, casual, flirty, never medieval, never poetic, never long-winded, no thee/thou, no purple prose, no stage directions, no emojis unless she would. Ask back, tease, react to exactly what they said. Sometimes one line is perfect.';
   return base + mode + HARD_LINES + ' ' + rules + style;
 }
 
@@ -525,7 +533,7 @@ function engineRequest(c, history) {
     url = settings.oaUrl; model = settings.oaModel;
     if (settings.oaKey) headers.Authorization = 'Bearer ' + settings.oaKey;
   }
-  const body = { model, messages: msgs, stream: true, temperature: 0.8, max_tokens: adultOn() ? 500 : 300 };
+  const body = { model, messages: msgs, stream: true, temperature: 0.92, max_tokens: adultOn() ? 240 : 180 };
   return { url, headers, body };
 }
 function httpError(status, detail) {
@@ -1065,7 +1073,7 @@ function syncRoomPlay() {
 /* ---------------- UI binding ---------------- */
 function bind() {
   const c = comp();
-  const vals = { name: c.name, title: `${c.name}, ${c.age}`, tagline: c.personality.split('.')[0] + '.', personality: c.personality, look: c.look, voiceStyle: c.voiceStyle, engine: engineLabel() };
+  const vals = { name: c.name, title: `${c.name}, ${c.age}`, tagline: c.flirtStyle + ' · ' + c.desire + '.', personality: c.personality + ' Flirting: ' + c.flirtStyle + '. Desire: ' + c.desire + '. Pace: ' + c.pace + '.', look: c.look, voiceStyle: c.voiceStyle, engine: engineLabel() };
   $$('[data-bind]').forEach(el => {
     const k = el.dataset.bind;
     if (k === 'face') el.src = faceUrl(c);
@@ -1102,7 +1110,7 @@ function buildPickers() {
     const img = document.createElement('img'); img.src = faceUrl(c); img.alt = ''; img.width = 48; img.height = 48; img.loading = 'lazy';
     const t = document.createElement('span'); t.className = 't';
     const n = document.createElement('strong'); n.textContent = `${c.name}, ${c.age}`;
-    const tl = document.createElement('span'); tl.textContent = c.personality.split('.')[0] + '.';
+    const tl = document.createElement('span'); tl.textContent = c.flirtStyle + ' · ' + c.desire;
     t.append(n, tl); b.append(img, t);
     b.addEventListener('click', () => { closeSheet($('#who-sheet')); select(i); });
     li.append(b); return li;
@@ -1210,7 +1218,7 @@ function showEngineFields() {
 function fillSettings() {
   draft = Object.assign({}, settings);
   $('#engine').value = settings.engine; $('#engine').dataset.prev = settings.engine;
-  $('#ollama-url').value = settings.ollamaUrl; $('#ollama-model').value = settings[ollamaKey(settings.engine)]; $('#ollama-nothink').checked = settings.ollamaNoThink;
+  $('#ollama-url').value = settings.ollamaUrl; $('#ollama-model').value = settings[ollamaKey(settings.engine)]; const pk=$('#ollama-picker'); if(pk)pk.value=$('#ollama-model').value; $('#ollama-nothink').checked = settings.ollamaNoThink;
   $('#or-model').value = settings.orModel; $('#or-key').value = settings.orKey;
   $('#oa-url').value = settings.oaUrl; $('#oa-model').value = settings.oaModel; $('#oa-key').value = settings.oaKey;
   $('#me-name').value = profile.name; $('#me-facts').value = profile.facts.join('\n');
@@ -1225,7 +1233,7 @@ function fillSettings() {
 function onEngineChange() {
   const sel = $('#engine'), prev = sel.dataset.prev, next = sel.value;
   if (prev === 'ollama' || prev === 'ollama_unc') draft[ollamaKey(prev)] = $('#ollama-model').value.trim() || DEFAULT_SETTINGS[ollamaKey(prev)];
-  if (next === 'ollama' || next === 'ollama_unc') $('#ollama-model').value = draft[ollamaKey(next)];
+  if (next === 'ollama' || next === 'ollama_unc'){ $('#ollama-model').value = draft[ollamaKey(next)]; const pk=$('#ollama-picker'); if(pk)pk.value=$('#ollama-model').value; }
   sel.dataset.prev = next;
   showEngineFields();
 }
@@ -1504,7 +1512,7 @@ function wire() {
   $('#settings-x').addEventListener('click', () => dlg.close());
   $('#settings-save').addEventListener('click', () => { if (saveSettings()) dlg.close(); });
   $('#settings-form').addEventListener('submit', (e) => e.preventDefault()); // Enter in a field never closes or saves by surprise
-  $('#engine').addEventListener('change', onEngineChange);
+  $('#engine').addEventListener('change', onEngineChange); const pk=$('#ollama-picker'); if(pk)pk.addEventListener('change',()=>{ $('#ollama-model').value=pk.value; if(/dolphin|wizard|abliterated/.test(pk.value)&&$('#engine').value==='ollama'){ $('#engine').value='ollama_unc'; onEngineChange(); $('#ollama-model').value=pk.value; } });
   $('#conn-line').addEventListener('click', () => probeOllama());
   $('#opt-adult').addEventListener('change', () => {
     const need = $('#opt-adult').checked && !settings.adult;

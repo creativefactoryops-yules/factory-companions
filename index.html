@@ -175,14 +175,12 @@
           <p>Current engine: <span data-bind="engine"></span>. Change it in Settings › Advanced.</p>
           <p class="conn-info" id="conn-info" data-state="idle" aria-live="polite" hidden></p>
           <p><strong>Built-in:</strong> pre-written replies in each character's style. Always works, always non-explicit.</p>
-          <p><strong>Phone (Ollama), qwen3:1.7b:</strong> a small model on your phone. In Termux:</p>
-          <pre class="cmd" tabindex="0" aria-label="Command">pkg install ollama</pre>
-          <pre class="cmd" tabindex="0" aria-label="Command">ollama pull qwen3:1.7b</pre>
+          <p><strong>Phone models:</strong> Daily qwen2.5:3b, Coding qwen2.5-coder:3b, Explicit dolphin-phi / wizard-vicuna-uncensored. In Termux, wake-lock alone first, then:</p><pre class="cmd" tabindex="0">termux-wake-lock</pre><pre class="cmd" tabindex="0">ollama pull wizard-vicuna-uncensored</pre>
           <pre class="cmd" tabindex="0" aria-label="Command">OLLAMA_ORIGINS='*' ollama serve</pre>
-          <p><strong>Phone (Ollama), uncensored:</strong> dolphin-phi (2.7B, about 1.6 GB free space). It follows mature mode instead of refusing. In Termux:</p>
+          <p><strong>Phone (Ollama), uncensored:</strong> wizard-vicuna-uncensored (best explicit writing) or dolphin-phi (faster). They follow mature mode instead of refusing. In Termux:</p>
           <pre class="cmd" tabindex="0" aria-label="Command">ollama pull dolphin-phi</pre>
           <pre class="cmd" tabindex="0" aria-label="Command">OLLAMA_ORIGINS='*' ollama serve</pre>
-          <p>OLLAMA_ORIGINS lets this web app talk to Ollama. Leave Termux running. This app checks for Ollama on its own when it opens: the line under the top bar says whether Dolphin Phi is connected. While it is not reachable you get the built-in offline replies. Pull dolphin-phi with <code>ollama pull dolphin-phi</code> if the model is missing. If Chrome asks about devices on your local network, choose Allow.</p>
+          <p>OLLAMA_ORIGINS lets this web app talk to Ollama. Leave Termux running. This app checks for Ollama on its own when it opens: the line under the top bar says whether your picked model is connected. While it is not reachable you get the built-in offline replies. Pull the picked model if missing, e.g. <code>ollama pull wizard-vicuna-uncensored</code>. Note: this https page talks to http://localhost on your own phone — browsers allow localhost; if blocked, allow local-network access, keep Termux running, offline replies are the fallback. If Chrome asks about devices on your local network, choose Allow.</p>
           <p><strong>OpenRouter (your key):</strong> bigger uncensored models online. Default Dolphin Mistral 24B Venice Edition; Cydonia 24B and MythoMax 13B are alternates. The key stays on this device and is sent only to openrouter.ai. OpenRouter is paid, with some free models.</p>
           <p><strong>OpenAI-compatible:</strong> any /v1/chat/completions service. The key stays on this device and goes only to the address you type.</p>
         </details>
@@ -265,8 +263,8 @@
         <label for="engine" class="lbl-strong">AI engine</label>
         <select id="engine" aria-describedby="engine-help">
           <option value="offline">Offline, built in</option>
-          <option value="ollama">Phone: qwen3</option>
-          <option value="ollama_unc">Phone: uncensored</option>
+          <option value="ollama">Phone: daily / coding</option>
+          <option value="ollama_unc">Phone: explicit (uncensored)</option>
           <option value="openrouter">OpenRouter (your key)</option>
           <option value="openai">OpenAI-compatible</option>
         </select>
@@ -275,7 +273,9 @@
           <legend>Ollama on this phone</legend>
           <label for="ollama-url">Address</label>
           <input id="ollama-url" type="url" inputmode="url" autocomplete="off">
-          <label for="ollama-model">Model</label>
+          <label for="ollama-picker">Pick her brain</label>
+          <select id="ollama-picker"><option value="qwen2.5:3b">Daily — qwen2.5:3b</option><option value="qwen2.5:1.5b-instruct">Fast — qwen2.5:1.5b</option><option value="qwen2.5-coder:3b">Coding — qwen2.5-coder:3b</option><option value="dolphin-phi">Explicit fast — dolphin-phi</option><option value="wizard-vicuna-uncensored">Explicit+ best — wizard-vicuna</option><option value="huihui_ai/qwen3-abliterated:1.7b">Abliterated — qwen3 1.7b</option><option value="moondream">Vision — moondream</option></select>
+          <label for="ollama-model">Model (or type your own)</label>
           <input id="ollama-model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div class="check"><input type="checkbox" id="ollama-nothink"><label for="ollama-nothink">Fast replies (turn off qwen "thinking")</label></div>
         </fieldset>
