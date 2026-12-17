@@ -73,7 +73,7 @@ const COMPANIONS = [
 ];
 /* ====================================================================== */
 
-const VERSION = '2.3.1';
+const VERSION = '2.3.3';
 const MEDIA_REV = '3'; // bump when any file in /media is re-encoded, so phones fetch the new copy
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -95,16 +95,17 @@ const ENGINES = ['offline', 'ollama', 'ollama_unc', 'openrouter', 'openai'];
 const ENGINE_HELP = {
   offline: 'Pre-written replies, no AI. Always works offline and always stays non-explicit.',
   ollama: 'Daily model qwen2.5:3b on your phone. Private, smart, shy about mature topics. Pick Coding/Explicit below.',
-  ollama_unc: 'Uncensored on your phone: wizard-vicuna (best writing), dolphin-phi (fast), abliterated qwen. Private, follows mature mode.',
+  ollama_unc: 'Uncensored on your phone: moe 1.5b (fastest explicit), wizard-vicuna (best writing), dolphin-phi, abliterated qwen, hermes3 roleplay, companion. Private, follows mature mode.',
   openrouter: 'Bigger uncensored models online through OpenRouter. Needs your own key, which stays on this device.',
   openai: 'Any OpenAI-compatible chat completions service. Your key stays on this device.',
 };
-const OLLAMA_PICKER=[['Daily','qwen2.5:3b'],['Fast','qwen2.5:1.5b-instruct'],['Coding','qwen2.5-coder:3b'],['Explicit (fast)','dolphin-phi'],['Explicit+ (best)','wizard-vicuna-uncensored'],['Abliterated','huihui_ai/qwen3-abliterated:1.7b'],['Vision','moondream']];
+const OLLAMA_PICKER=[['Daily','qwen2.5:3b'],['Fast','qwen2.5:1.5b-instruct'],['Coding','qwen2.5-coder:3b'],['Explicit fastest — moe 1.5b','huihui_ai/huihui-moe-abliterated:1.5b'],['Explicit fast','dolphin-phi'],['Explicit+ best','wizard-vicuna-uncensored'],['Abliterated','huihui_ai/qwen3-abliterated:1.7b'],['Roleplay — hermes3','hermes3:3b-llama3.2-q2_K'],['Companion','companion:latest'],['Vision','moondream']];
 let settings = Object.assign({}, DEFAULT_SETTINGS, LS.get('settings', {}));
 if(settings.ollamaModel==='qwen3:1.7b')settings.ollamaModel='qwen2.5:3b';
 // 2.3.1: auto-connect to Wizard. First load on this build selects wizard-vicuna-uncensored and saves it,
 // so no picker step is needed. After that the picker choice is respected (wizardAutoV flag).
 if(settings.wizardAutoV!==1){settings.engine='ollama_unc';settings.ollamaUncModel='wizard-vicuna-uncensored';settings.wizardAutoV=1;LS.set('settings',settings);}
+// 2.3.3: picker adds moe 1.5b (explicit fastest), hermes3 roleplay, companion. Wizard stays auto-connect default.
 // 2.3.2: friend-share tunnel. ?ollama=https://xxxx.trycloudflare.com points this browser at the owner's
 // Termux Ollama through a Cloudflare quick tunnel, persists it, and auto-connects Wizard through it.
 // Anyone with that link can use that Ollama while the tunnel is up (Ollama has no password) - UI warns.
@@ -1549,7 +1550,7 @@ function wire() {
   $('#settings-x').addEventListener('click', () => dlg.close());
   $('#settings-save').addEventListener('click', () => { if (saveSettings()) dlg.close(); });
   $('#settings-form').addEventListener('submit', (e) => e.preventDefault()); // Enter in a field never closes or saves by surprise
-  $('#engine').addEventListener('change', onEngineChange); const pk=$('#ollama-picker'); if(pk)pk.addEventListener('change',()=>{ $('#ollama-model').value=pk.value; if(/dolphin|wizard|abliterated/.test(pk.value)&&$('#engine').value==='ollama'){ $('#engine').value='ollama_unc'; onEngineChange(); $('#ollama-model').value=pk.value; } });
+  $('#engine').addEventListener('change', onEngineChange); const pk=$('#ollama-picker'); if(pk)pk.addEventListener('change',()=>{ $('#ollama-model').value=pk.value; if(/dolphin|wizard|abliterated|hermes3|companion/.test(pk.value)&&$('#engine').value==='ollama'){ $('#engine').value='ollama_unc'; onEngineChange(); $('#ollama-model').value=pk.value; } });
   $('#conn-line').addEventListener('click', () => probeOllama());
   const cc=$('#conn-copy'); if(cc)cc.addEventListener('click', async()=>{ const cmd=cc.dataset.cmd||''; if(!cmd)return;
     try{ await navigator.clipboard.writeText(cmd); cc.textContent='Copied — paste in Termux'; }

@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=2.3.2">
+<link rel="stylesheet" href="styles.css?v=2.3.3">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -276,7 +276,7 @@
           <label for="ollama-url">Ollama address (localhost, or friend-share tunnel https://….trycloudflare.com)</label>
           <input id="ollama-url" type="url" inputmode="url" autocomplete="off">
           <label for="ollama-picker">Pick her brain</label>
-          <select id="ollama-picker"><option value="qwen2.5:3b">Daily — qwen2.5:3b</option><option value="qwen2.5:1.5b-instruct">Fast — qwen2.5:1.5b</option><option value="qwen2.5-coder:3b">Coding — qwen2.5-coder:3b</option><option value="dolphin-phi">Explicit fast — dolphin-phi</option><option value="wizard-vicuna-uncensored">Explicit+ best — wizard-vicuna</option><option value="huihui_ai/qwen3-abliterated:1.7b">Abliterated — qwen3 1.7b</option><option value="moondream">Vision — moondream</option></select>
+          <select id="ollama-picker"><option value="qwen2.5:3b">Daily — qwen2.5:3b</option><option value="qwen2.5:1.5b-instruct">Fast — qwen2.5:1.5b</option><option value="qwen2.5-coder:3b">Coding — qwen2.5-coder:3b</option><option value="huihui_ai/huihui-moe-abliterated:1.5b">Explicit fastest — moe 1.5b</option><option value="dolphin-phi">Explicit fast — dolphin-phi</option><option value="wizard-vicuna-uncensored">Explicit+ best — wizard-vicuna</option><option value="huihui_ai/qwen3-abliterated:1.7b">Abliterated — qwen3 1.7b</option><option value="hermes3:3b-llama3.2-q2_K">Roleplay — hermes3</option><option value="companion:latest">Companion — companion</option><option value="moondream">Vision — moondream</option></select>
           <label for="ollama-model">Model (or type your own)</label>
           <input id="ollama-model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
           <div class="check"><input type="checkbox" id="ollama-nothink"><label for="ollama-nothink">Fast replies (turn off qwen "thinking")</label></div>
@@ -320,6 +320,6 @@
 </dialog>
 
 <div id="announce" class="sr-only" aria-live="polite"></div>
-<script src="app.js?v=2.3.2"></script>
+<script src="app.js?v=2.3.3"></script>
 </body>
 </html>
