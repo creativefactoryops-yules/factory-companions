@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=2.3.5">
+<link rel="stylesheet" href="styles.css?v=2.3.6">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -69,6 +69,7 @@
   </header>
   <button id="conn-line" class="conn-line" type="button" data-state="idle" aria-live="polite" hidden></button>
   <button id="conn-copy" class="conn-line" type="button" hidden></button>
+  <button id="local-mode" class="conn-line" type="button" hidden></button>
   <p id="tunnel-warn" class="conn-line" role="note" hidden>Shared tunnel link: anyone with this link can use the owner's Ollama while the tunnel is up. Ollama has no password — owner, close the tunnel after feedback.</p>
 
   <main id="main" tabindex="-1">
@@ -275,6 +276,7 @@
           <legend>Ollama on this phone</legend>
           <label for="ollama-url">Ollama address (localhost, or friend-share tunnel https://….trycloudflare.com)</label>
           <input id="ollama-url" type="url" inputmode="url" autocomplete="off">
+          <p class="muted small-text">Android Chrome may ask to allow “Local network access” — tap Allow. If it stays blocked, use Local mode from the status line (copies a one-line Termux command that serves this app at http://localhost:8787 with Ollama proxied on the same origin).</p>
           <label for="ollama-picker">Pick her brain</label>
           <select id="ollama-picker"><option value="huihui_ai/huihui-moe-abliterated:1.5b">Explicit fastest — moe 1.5b</option><option value="dolphin-phi">Explicit fast — dolphin-phi</option><option value="wizard-vicuna-uncensored">Explicit+ best — wizard-vicuna</option><option value="huihui_ai/qwen3-abliterated:1.7b">Abliterated — qwen3 1.7b</option><option value="hermes3:3b-llama3.2-q2_K">Roleplay — hermes3</option><option value="companion:latest">Companion — companion</option></select>
           <label for="ollama-model">Model (or type your own)</label>
@@ -320,6 +322,6 @@
 </dialog>
 
 <div id="announce" class="sr-only" aria-live="polite"></div>
-<script src="app.js?v=2.3.5"></script>
+<script src="app.js?v=2.3.6"></script>
 </body>
 </html>

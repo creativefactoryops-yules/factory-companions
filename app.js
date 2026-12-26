@@ -73,7 +73,7 @@ const COMPANIONS = [
 ];
 /* ====================================================================== */
 
-const VERSION = '2.3.5';
+const VERSION = '2.3.6';
 const MEDIA_REV = '3'; // bump when any file in /media is re-encoded, so phones fetch the new copy
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -126,7 +126,39 @@ try{
   if(clean){settings.ollamaUrl=clean;settings.engine='ollama_unc';settings.ollamaUncModel='huihui_ai/huihui-moe-abliterated:1.5b';settings.moeAutoV=1;settings.wizardAutoV=1;LS.set('settings',settings);}
 }catch{}
 settings.ollamaUrl=normalizeOllamaUrl(settings.ollamaUrl)||DEFAULT_SETTINGS.ollamaUrl;
+// 2.3.6: local mode. tools/local_bridge.py serves this app on http://localhost:8787 and proxies
+// /ollama/* to 127.0.0.1:11434 — one loopback origin, so Chrome's Local Network Access
+// permission, mixed-content blocking and Ollama's CORS rules never get in the way.
+const isBridge=(()=>{try{return location.protocol==='http:'&&location.port==='8787'&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname);}catch{return false;}})();
+if(isBridge){try{const h=new URL(settings.ollamaUrl).hostname;if(h==='localhost'||h==='127.0.0.1'||h==='[::1]'||h==='::1'){settings.ollamaUrl=location.origin+'/ollama';LS.set('settings',settings);}}catch{settings.ollamaUrl=location.origin+'/ollama';LS.set('settings',settings);}}
 if (!ENGINES.includes(settings.engine)) settings.engine = DEFAULT_SETTINGS.engine;
+// 2.3.6: Local Network Access helpers (Chrome 142+). A public HTTPS page (github.io) fetching
+// http://localhost:11434 is a "local network request": Chrome gates it behind the Local
+// Network Access permission (prompt on a user tap) and exempts annotated fetch() calls from
+// mixed-content checks. targetAddressSpace: 'loopback'/'local' is ignored by other browsers.
+function addressSpaceFor(rawUrl){
+  try{
+    const h=new URL(rawUrl).hostname.toLowerCase();
+    if(h==='localhost'||h==='127.0.0.1'||h==='::1'||h==='[::1]')return 'loopback';
+    if(/^10\./.test(h)||/^192\.168\./.test(h)||/^172\.(1[6-9]|2\d|3[01])\./.test(h)||/\.local$/.test(h))return 'local';
+  }catch{}
+  return '';
+}
+function ollamaFetch(url, opts){
+  const space = addressSpaceFor(location.href) ? '' : addressSpaceFor(url);
+  if (space) opts = Object.assign({}, opts || {}, { targetAddressSpace: space });
+  return fetch(url, opts);
+}
+const LNA_PERM_NAMES = ['local-network-access', 'loopback-network', 'local-network'];
+async function lnaPermission(){
+  try{
+    if (!navigator.permissions || !navigator.permissions.query) return 'unknown';
+    for (const n of LNA_PERM_NAMES){
+      try{ const st = await navigator.permissions.query({ name: n }); if (st && st.state) return st.state; }catch{}
+    }
+  }catch{}
+  return 'unknown';
+}
 // 2.2.0 migration: builds before 2.2.0 stored adult:false by default. Flip it on once for adults who passed the gate; the user can still turn it off in Settings afterwards.
 // (mature-mode default migration happens in init(), right after the gate)
 let profile = Object.assign({ name: '', facts: [] }, LS.get('profile', {}));
@@ -581,11 +613,11 @@ async function chatCompletion(c, history, onDelta, signal) {
   arm();
   try {
     let r;
-    try { r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal, credentials: 'omit' }); }
+    try { r = await ollamaFetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal, credentials: 'omit' }); }
     catch (e) {
       if (signal && signal.aborted) throw new Aborted();
       if (e.name === 'AbortError') throw new EngineError('The AI took too long to answer');
-      throw new EngineError(settings.engine.startsWith('ollama') ? "Could not reach Ollama. Is it running in Termux with OLLAMA_ORIGINS='*'?" : 'Could not reach the AI service. Check your connection and the address');
+      throw new EngineError(settings.engine.startsWith('ollama') ? "Could not reach Ollama. Is it running in Termux with OLLAMA_ORIGINS='*'? If Chrome blocked local access, tap the status line to allow it or use Local mode" : 'Could not reach the AI service. Check your connection and the address');
     }
     if (!r.ok) {
       let detail = ''; try { const j = await r.json(); detail = j.error?.message || j.error || j.message || ''; } catch {}
@@ -650,6 +682,7 @@ const WIZARD='wizard-vicuna-uncensored'; const MOE='huihui_ai/huihui-moe-abliter
 const isWizard=()=>settings.engine==='ollama_unc'&&settings.ollamaUncModel===WIZARD;
 const isMoe=()=>settings.engine==='ollama_unc'&&settings.ollamaUncModel===MOE;
 function connCommand(){
+  if(isBridge)return ''; // the bridge proxies Ollama server-side: no OLLAMA_ORIGINS needed
   if(conn.state==='nomodel')return 'ollama pull '+ollamaWanted();
   if(conn.state==='down'&&!isTunnelUrl(settings.ollamaUrl))return "OLLAMA_ORIGINS='*' ollama serve";
   return '';
@@ -658,9 +691,10 @@ function connText() {
   if (!usesOllama()) return '';
   const m = ollamaWanted(), wiz=isWizard(), moe=isMoe(), label=wiz?'Wizard':(moe?'Moe':m);
   if (conn.state === 'checking') return `Connecting to ${label}…`;
-  if (conn.state === 'ok') return `${label} connected`+(isTunnelUrl(settings.ollamaUrl)?' via tunnel':'');
+  if (conn.state === 'ok') return `${label} connected`+(isBridge?' via local bridge':(isTunnelUrl(settings.ollamaUrl)?' via tunnel':''));
   if (conn.state === 'nomodel') return `${label} not pulled yet — tap Copy, paste in Termux, then tap Retry`;
-  if (conn.state === 'down') return isTunnelUrl(settings.ollamaUrl)?'Tunnel not reachable — owner: keep Termux + cloudflared running, then tap Retry':'Ollama not running — tap Copy, paste in Termux, then tap Retry';
+  if (conn.state === 'blocked') return 'Local network blocked by Chrome — tap to allow (site controls → Local network access → Allow)';
+  if (conn.state === 'down') return isTunnelUrl(settings.ollamaUrl)?'Tunnel not reachable — owner: keep Termux + cloudflared running, then tap Retry':(isBridge?'Ollama not running — start it in Termux, then tap Retry':'Ollama not running — tap Copy, paste in Termux, then tap Retry');
   return '';
 }
 function renderConn() {
@@ -674,6 +708,12 @@ function renderConn() {
   if (copy) { const cmd=connCommand(); copy.hidden=!cmd; copy.textContent=cmd?'Copy: '+cmd:''; copy.dataset.cmd=cmd; }
   if (info) { info.textContent = t; info.hidden = !t; info.dataset.state = conn.state; }
   const warn=$('#tunnel-warn'); if(warn) warn.hidden=!isTunnelUrl(settings.ollamaUrl);
+  const lm=$('#local-mode');
+  if(lm){
+    const showLocal=!isBridge && location.protocol==='https:' && !!addressSpaceFor(settings.ollamaUrl) && (conn.state==='blocked'||conn.state==='down');
+    lm.hidden=!showLocal;
+    if(showLocal && lm.dataset.copied!=='1') lm.textContent='Local mode: copy one-line Termux fix';
+  }
 }
 let probeSeq=0;
 async function probeOllama(attempt=0) {
@@ -683,8 +723,10 @@ async function probeOllama(attempt=0) {
   if (!wasOk) setConn('checking');
   const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 8000);
   try {
-    // The page is https and Ollama is http://localhost; browsers allow localhost, but a block lands in the catch below.
-    const r = await fetch(settings.ollamaUrl.replace(/\/+$/, '') + '/api/tags', { signal: ctl.signal, credentials: 'omit', cache: 'no-store' });
+    // The page is https and Ollama is http://localhost: on Chrome 142+ this is a Local Network
+    // Access request — ollamaFetch annotates it (targetAddressSpace) so a user tap can grant it;
+    // a block lands in the catch below and is reported as the 'blocked' state.
+    const r = await ollamaFetch(settings.ollamaUrl.replace(/\/+$/, '') + '/api/tags', { signal: ctl.signal, credentials: 'omit', cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     const names = ((j && (j.models || j.data)) || []).map(m => String(m.name || m.id || '').toLowerCase()).filter(Boolean);
@@ -693,8 +735,18 @@ async function probeOllama(attempt=0) {
     if (!hit) { conn.note = 'model missing'; setConn('nomodel'); }
     else setConn('ok');
   } catch (e) {
-    conn.note = e && e.name === 'AbortError' ? 'timeout' : 'network';
-    if (!wasOk) setConn('down'); // one failed re-probe does not downgrade a working connection // unreachable, CORS/mixed-content blocked, or timed out: offline replies, never a broken chat
+    if (e && e.name === 'AbortError') {
+      conn.note = 'timeout';
+      if (!wasOk) setConn('down'); // one failed re-probe does not downgrade a working connection
+    } else {
+      // Tell a Chrome Local Network Access block apart from "Ollama is not running": when the
+      // local-network permission is still 'prompt' (the auto-probe had no user gesture) or
+      // 'denied', the browser stopped the request before it ever reached Ollama.
+      const localFromHttps = location.protocol === 'https:' && !!addressSpaceFor(settings.ollamaUrl);
+      const perm = localFromHttps ? await lnaPermission() : 'n/a';
+      if (perm === 'prompt' || perm === 'denied') { conn.note = 'local-network ' + perm; if (!wasOk) setConn('blocked'); }
+      else { conn.note = 'network'; if (!wasOk) setConn('down'); } // unreachable, CORS-blocked or timed out: offline replies, never a broken chat
+    }
   } finally { clearTimeout(to); }
   // auto-retry a few times (Ollama may still be starting); manual Retry tap resets the count
   if(seq===probeSeq && attempt<3 && (conn.state==='down'||conn.state==='nomodel')){
@@ -1568,6 +1620,9 @@ function wire() {
     try{ await navigator.clipboard.writeText(cmd); cc.textContent='Copied — paste in Termux'; }
     catch{ cc.textContent=cmd; }
     setTimeout(()=>probeOllama(),1500); });
+  const lm=$('#local-mode'); if(lm)lm.addEventListener('click', async()=>{ const cmd='curl -fsSL https://raw.githubusercontent.com/creativefactoryops-yules/factory-companions/main/tools/local_bridge.py | python3 -';
+    try{ await navigator.clipboard.writeText(cmd); lm.dataset.copied='1'; lm.textContent='Copied — paste in Termux, then open http://localhost:8787'; }
+    catch{ lm.textContent=cmd; } });
   $('#opt-adult').addEventListener('change', () => {
     const need = $('#opt-adult').checked && !settings.adult;
     $('#adult-confirm-wrap').hidden = !need; $('#adult-confirm').checked = false; $('#adult-error').textContent = '';
